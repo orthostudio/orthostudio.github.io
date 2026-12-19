@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>홍수량 산정 표준지침 자동화 툴</title>
+<meta name="description" content="환경부 홍수량 산정 표준지침(2019.7)에 따라 시강우 원자료부터 고정·임의시간 환산, Gumbel 빈도해석, Huff 분포, NRCS CN·서경대 Clark 단위도, 하도추적까지 단계별로 검증하는 무료 실무 툴입니다.">
+<link rel="canonical" href="https://orthostudio.github.io/flood-calc/">
+<meta name="google-adsense-account" content="ca-pub-2181192700868068">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2181192700868068" crossorigin="anonymous"></script>
 <style>
   :root {
     --ground: #F6F7F9;
@@ -331,10 +335,52 @@
     gap: 10px;
     margin-top: 4px;
   }
+
+  .site-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 16px;
+    padding: 2px 2px 0;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .site-bar a { color: var(--quiet); text-decoration: none; font-weight: 600; }
+  .site-bar a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .site-bar .site-back { color: var(--text); }
+  .site-bar .site-links { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .site-footer {
+    max-width: 1080px;
+    margin: 8px auto 0;
+    padding: 4px 18px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--quiet);
+  }
+  .site-footer strong { font-size: 13px; color: var(--text); }
+  .site-footer p { margin: 0; }
+  .site-footer nav { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .site-footer a { color: var(--quiet); text-decoration: none; font-weight: 600; }
+  .site-footer a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <nav class="site-bar" aria-label="사이트 메뉴">
+    <a class="site-back" href="/">← Ortho Studio (정사영상 CAD 배치)</a>
+    <div class="site-links">
+      <a href="/guides/">실무 가이드</a>
+      <a href="/help.html">문제 해결</a>
+      <a href="/about.html">서비스 소개</a>
+      <a href="/terms.html">이용 안내</a>
+      <a href="/privacy.html">개인정보처리방침</a>
+      <a href="/contact.html">문의</a>
+    </div>
+  </nav>
   <div class="hero">
     <div class="hero-title">홍수량 산정 표준지침 자동화 툴</div>
     <div class="hero-sub">환경부 『홍수량 산정 표준지침(2019.7)』 기반 · 시강우 원자료부터 고정→임의시간 환산, Gumbel 빈도해석, Huff·NRCS CN·서경대 Clark 단위도까지 단계별로 검증합니다.</div>
@@ -887,6 +933,21 @@
     </div>
   </section>
 </div>
+
+<footer class="site-footer">
+  <strong>Ortho Studio · 토목·수자원 실무 툴</strong>
+  <p>정사영상 CAD 배치 도구(Ortho Studio)와 홍수량 산정 표준지침 자동화 툴을 함께 제공하는 독립 실무 도구 사이트입니다. 입력한 자료와 계산은 브라우저에서만 처리됩니다.</p>
+  <nav aria-label="사이트 안내">
+    <a href="/">← Ortho Studio (정사영상 CAD 배치)</a>
+    <a href="/guides/">실무 가이드</a>
+    <a href="/help.html">문제 해결</a>
+    <a href="/about.html">서비스 소개</a>
+    <a href="/terms.html">이용 안내 및 한계</a>
+    <a href="/privacy.html">개인정보처리방침</a>
+    <a href="/contact.html">문의</a>
+  </nav>
+  <p>국토지리정보원·환경부·Autodesk의 공식 서비스가 아닙니다. 문의: <a href="mailto:penncom3@naver.com">penncom3@naver.com</a></p>
+</footer>
 
 <script>
 const DURATIONS = [1, 2, 3, 4, 6, 9, 12, 18, 24, 36, 48, 72];

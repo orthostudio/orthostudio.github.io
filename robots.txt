@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://orthostudio.github.io/sitemap.xml
