@@ -1,0 +1,111 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>대유역(250㎢ 이상) 분할과 Muskingum 하도추적 · Manning 유속 산정 가이드 · Ortho Studio</title><meta name="description" content="유역면적 250㎢ 이상 대유역의 소유역 분할과 Muskingum 하도추적 방정식, 계수 C0·C1·C2와 안정 조건, Manning 등류 공식과 홍수파속도 1.67V를 이용한 저류상수 K 산정을 정리합니다."><link rel="canonical" href="https://orthostudio.github.io/guides/muskingum-channel-routing.html"><link rel="stylesheet" href="/content.css"><meta name="google-adsense-account" content="ca-pub-2181192700868068">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2181192700868068" crossorigin="anonymous"></script>
+</head><body><header class="doc-header"><a class="doc-brand" href="/">ortho<span>studio</span></a><nav class="site-nav" aria-label="사이트 메뉴"><a href="/">배치 도구</a><a href="/flood-calc/">홍수량 산정 툴</a><a href="/guides/">실무 가이드</a><a href="/help.html">문제 해결</a><a href="/about.html">서비스 소개</a><a href="/contact.html">문의</a><a href="/privacy.html">개인정보처리방침</a></nav></header><main class="doc-main"><div class="doc-crumb"><a href="/">홈</a> / <a href="/guides/">실무 가이드</a></div><div class="doc-eyebrow">ORTHO STUDIO / KNOWLEDGE</div><h1>대유역(250㎢ 이상) 분할과 Muskingum 하도추적 · Manning 유속 산정 가이드</h1><p class="doc-lead">유역이 250㎢를 넘으면 한 유역으로 계산한 수문곡선을 하류까지 추적해야 합니다. Muskingum 방정식·계수 안정 조건과 Manning 유속으로 K를 잡는 방법을 정리합니다.</p><p class="doc-date">내용 기준·갱신일 2026-12-20 · 홍수량 산정 표준지침(2019.7) 및 현재 도구 구현 기준</p><article>
+<h2>1. 왜 250㎢ 이상은 나누고 추적하나</h2>
+<p>Clark 합성단위도법은 <strong>한 유역에 강우가 균일하게 내리고, 유역의 응답이 하나의 시간-면적 곡선과 저류상수로 표현된다</strong>고 가정합니다. 유역면적이 250㎢를 넘으면 호우의 공간적 차이, 지류 합류, 하도 저류와 지연이 커져 이 가정이 잘 맞지 않습니다. 『홍수량 산정 표준지침(2019.7)』은 <strong>A ≥ 250㎢</strong>인 대유역에 대해 단일유역 단위도 대신 <strong>소유역 분할과 하도추적</strong>을 적용하도록 제시합니다.</p>
+<table><thead><tr><th>유역면적</th><th>일반적인 적용 방법</th><th>핵심 이유</th></tr></thead><tbody>
+<tr><td>A &lt; 4㎢</td><td>합리식</td><td>짧은 유달시간, 단순 응답</td></tr>
+<tr><td>4㎢ ≤ A &lt; 250㎢</td><td>단일유역 Clark 합성단위도법</td><td>유역을 하나의 단위 응답으로 표현 가능</td></tr>
+<tr><td>A ≥ 250㎢</td><td>소유역 분할 → 소유역 단위도 → 하도추적 → 합류 합성</td><td>호우 공간 차이, 하도 저류·지연, 지류 합류 반영</td></tr>
+</tbody></table>
+<p>대유역 해석의 기본 흐름은 다음과 같습니다.</p>
+<ol>
+<li>유역을 지류 합류점·하천 구조물·유역면적 기준으로 소유역으로 나눕니다. 각 소유역은 가능하면 250㎢ 미만(여건에 따라 더 작게)으로 잡습니다.</li>
+<li>각 소유역에 대해 <a href="/guides/clark-unit-hydrograph-and-arf.html">3편의 Clark 단위도법</a>으로 설계 수문곡선을 만듭니다.</li>
+<li>각 소유역의 수문곡선을 하도 구간을 따라 하류로 <strong>하도추적(hydrologic routing)</strong>합니다.</li>
+<li>합류점에서 추적된 수문곡선을 시간별로 더하고(중첩), 필요하면 구간 유입을 더해 다음 구간으로 계속 추적합니다.</li>
+<li>최종 출구의 첨두홍수량과 발생 시각을 읽고, 관측 홍수흔적·수위-유량 곡선과 비교합니다.</li>
+</ol>
+
+<h2>2. Muskingum 하도추적 방정식</h2>
+<p><strong>Muskingum 방법</strong>은 하도 구간의 홍수 저류량 S를 유입량 I와 유출량 O의 가중합으로 나타내는 수문학적 하도추적 기법입니다.</p>
+<pre>S = K · [ X·I + (1 − X)·O ]
+  S: 구간 저류량
+  I: 유입 유량, O: 유출 유량
+  K: 저류상수(hr) — 구간을 통과하는 홍수파의 이동시간에 가까운 시간 상수
+  X: 가중계수(0 ~ 0.5) — 유입·유출 중 저류에 더 크게 작용하는 비중</pre>
+<p>연속방정식 <code>dS/dt = I − O</code>와 위 저류식을 Δt 간격으로 이산화하면 다음 식을 얻습니다.</p>
+<pre>O_t = C0 · I_t + C1 · I_(t−1) + C2 · O_(t−1)
+
+C0 = (Δt − 2·K·X) / (2·K·(1 − X) + Δt)
+C1 = (Δt + 2·K·X) / (2·K·(1 − X) + Δt)
+C2 = (2·K·(1 − X) − Δt) / (2·K·(1 − X) + Δt)
+
+C0 + C1 + C2 = 1</pre>
+<p>현재 시각의 유입 I<sub>t</sub>와 직전 유입 I<sub>t−1</sub>, 직전 유출 O<sub>t−1</sub>만으로 현재 유출 O<sub>t</sub>를 계산할 수 있어 표 계산이나 스프레드시트로 쉽게 적용됩니다.</p>
+<h3>계수의 의미와 안정 조건</h3>
+<pre>2·K·X ≤ Δt ≤ 2·K·(1 − X)</pre>
+<p>이 조건을 만족하면 C0, C1, C2가 모두 0 이상이 되어 계산이 진동하거나 음의 유출이 생기지 않습니다. 조건을 벗어나면 다음과 같이 대응합니다.</p>
+<ul>
+<li><strong>Δt가 너무 작은 경우(Δt &lt; 2KX)</strong>: 구간을 여러 소구간으로 나누어 각 소구간의 K를 작게 잡습니다. 도구는 Δt=10분 고정으로 계산하며, 총 K가 크면 <code>nSub = ceil(K_tot / (2Δt))</code>로 소구간 수를 정하고 <code>K_sub = K_tot / nSub</code>로 순차 추적합니다.</li>
+<li><strong>Δt가 너무 큰 경우(Δt &gt; 2K(1−X))</strong>: 계산 간격 Δt를 줄이거나, 구간 K를 다시 검토합니다. Δt가 K보다 너무 크면 추적 결과가 뭉개집니다.</li>
+<li><strong>X의 범위</strong>: 0≤X≤0.5입니다. X가 0에 가까우면 저수지처럼 저류·감쇠가 크고, 0.5에 가까우면 이동이 지배적입니다. 자연하천은 보통 0.2~0.3 부근에서 잡습니다.</li>
+</ul>
+<div class="doc-note">도구는 계산 결과가 음수가 되지 않도록 유출을 0 이상으로 제한하지만, 계수 안정 조건을 벗어난 설정은 첨두 저감·지연을 왜곡할 수 있습니다. 결과를 볼 때 K·X·Δt와 소구간 분할 수를 먼저 확인하세요.</div>
+
+<h2>3. Manning 등류 공식과 홍수파속도</h2>
+<p>하도 구간의 저류상수 K를 관측 홍수자료 없이 추정할 때는 Manning 공식으로 평균유속을 구하고, 홍수파속도를 거기에 곱해 이동시간을 계산합니다.</p>
+<pre>Manning 등류 공식 (SI 단위)
+V = (1/n) · R^(2/3) · S^(1/2)
+
+  V: 단면 평균유속(m/s)
+  n: Manning 조도계수
+  R: 동수반경(m) = 단면적 A_c / 윤변 P  (넓은 하천은 수심 h로 근사)
+  S: 에너지경사 또는 하상경사(m/m, 예: 0.0025 = 1/400)
+
+홍수파속도
+c ≈ (c/V) · V  ≈ 1.67 · V   (표준 비율 1.67, 도구 입력 범위 1.0~2.0)
+
+저류상수
+K = L / c = (L_km × 1000) / (c × 3600)   [hr]
+  L: 하도 구간 길이(km)</pre>
+<p>물 입자의 평균유속 V와 <strong>홍수파(수위·유량 파형)의 이동속도 c</strong>는 다릅니다. 넓은 직사각형 하천에서 Manning 관계를 쓰면 홍수파속도는 평균유속의 약 <strong>5/3=1.67배</strong>가 됩니다. 그래서 Manning 유속에 1.67을 곱해 K를 잡습니다.</p>
+<table><thead><tr><th>하천·하상 조건</th><th>Manning n의 대략적 범위</th></tr></thead><tbody>
+<tr><td>콘크리트 호안·수로</td><td>0.012~0.015</td></tr>
+<tr><td>자연하천(깨끗하고 굽은 정도가 적음)</td><td>0.025~0.035</td></tr>
+<tr><td>자연하천(일반적, 자갈·풀·여울 있음)</td><td>0.030~0.045</td></tr>
+<tr><td>산지 하천(자갈·호박돌 많음)</td><td>0.040~0.070</td></tr>
+<tr><td>홍수터·관목·습지</td><td>0.050~0.10</td></tr>
+</tbody></table>
+<p><strong>계산 예시</strong>(도구 기본값): L=8.0km, n=0.035, R=2.5m, S=0.0025, X=0.2, c/V=1.67, Δt=10분(1/6시간)이면</p>
+<pre>V = (1/0.035) × 2.5^(2/3) × 0.0025^(1/2) ≈ 2.63 m/s
+c = 1.67 × 2.63 ≈ 4.39 m/s
+K_tot = (8.0 × 1000) / (4.39 × 3600) ≈ 0.506 hr
+
+nSub = ceil(0.506 / (2 × 0.1667)) = 2  → K_sub ≈ 0.253 hr
+검산: 2×0.253×0.2 = 0.101 ≤ 0.1667 ≤ 2×0.253×0.8 = 0.405  (조건 만족)
+C0 ≈ 0.115, C1 ≈ 0.469, C2 ≈ 0.416</pre>
+<p>도구 7단계는 6단계에서 고른 임계지속기간 수문곡선을 이 계수로 2개 소구간에 걸쳐 추적하고, 유입 첨두·하류 추적 첨두·발생 시각·저감률을 표시합니다.</p>
+
+<h2>4. K와 X를 현장에 맞게 잡는 팁</h2>
+<ul>
+<li><strong>K는 관측 홍수자료 우선</strong>: 상·하류 수위관측소의 첨두 발생 시각 차이로 홍수파 이동시간을 재면 그 값이 가장 좋은 K 추정치입니다. 홍수 여파의 중심(무게중심) 시각 차이를 보는 방법도 있습니다.</li>
+<li><strong>Manning은 자료가 없을 때</strong>: 조도계수 n을 과소하게 잡으면 V·c가 커지고 K가 작아져 저감이 과소해집니다. n은 하상 재료·식생·하천 정비 상태를 보고 보수적으로(큰 쪽으로) 검토합니다.</li>
+<li><strong>X는 첨두 감쇠로 확인</strong>: 자연하천은 0.2~0.3 부근에서 시작하고, 댐·저수지·습지처럼 저류가 큰 구간은 0에 가깝게, 직선 인공수로는 0.3~0.4 이상으로 봅니다. 관측 수문곡선이 있으면 첨두 저감과 지연 시간이 맞도록 K·X를 조정합니다.</li>
+<li><strong>구간 경계</strong>: 지류 합류점, 댐·보, 단면이 크게 바뀌는 지점을 구간 경계로 잡습니다. 긴 구간은 여러 소구간으로 나눠 K를 나누고 순차 추적합니다.</li>
+<li><strong>초기 조건과 기저유량</strong>: 첫 시간의 유출 O<sub>0</sub>는 보통 유입 I<sub>0</sub>(또는 기저유량)로 둡니다. 기저유량이 있으면 추적 전후에 일관되게 더합니다.</li>
+<li><strong>검산</strong>: 추적 후 첨두는 유입 첨두보다 크지 않아야 하며, 첨두 시각은 같거나 늦어야 합니다. 총 유출 체적이 유입 체적과 비슷한지, 소구간 분할 수·Δt가 안정 조건을 만족하는지 확인합니다.</li>
+</ul>
+
+<h2>5. 소유역 분할과 합성 실무</h2>
+<ol>
+<li><strong>분할 기준</strong>: 유역면적 250㎢ 이상이면 분할합니다. 지류 합류점, 하도 경사·단면 변화, 댐·배수구조물 위치가 분할 경계가 됩니다. 각 소유역의 매개변수(A, L, H, CN, α)를 따로 산정합니다.</li>
+<li><strong>같은 설계 조건</strong>: 모든 소유역에 같은 재현기간 T와 같은 강우 조건을 적용합니다. 소유역별 임계지속기간은 달라질 수 있으므로, 전체 수문곡선을 맞출 지속기간(대개 전체 유역 기준)을 정하고 그 시간분포를 각 소유역에 적용합니다.</li>
+<li><strong>각 소유역 추적</strong>: 소유역 Clark 수문곡선을 출구까지 Muskingum으로 추적합니다. 추적 구간 길이 L과 소유역 도달시간 T<sub>c</sub>가 겹치지 않게, Clark의 T<sub>c</sub>는 소유역 유로만, 하도추적 K는 본류 구간만 맡도록 경계를 정합니다.</li>
+<li><strong>합류점 합성</strong>: 합류점에서 위·아래 지류의 추적 수문곡선을 시간별로 더합니다. 합류 후 하류 구간은 합성 유량을 유입으로 다시 추적합니다.</li>
+<li><strong>구조물</strong>: 댐·저수지는 별도 저류추적(level-pool routing)으로 다루고, 보·교량은 필요하면 구간 특성을 조정합니다.</li>
+<li><strong>불확실성 검토</strong>: K·X·n을 합리적 범위에서 바꿔 첨두와 발생 시각이 얼마나 변하는지 민감도 분석을 남깁니다. 관측 홍수흔적·기존 설계 홍수량과 비교해 큰 차이가 나면 원인을 설명합니다.</li>
+</ol>
+
+<h2>6. 한눈에 보는 도구 사용 순서</h2>
+<table><thead><tr><th>단계</th><th>하는 일</th><th>확인할 값</th></tr></thead><tbody>
+<tr><td>1~3단계</td><td>시강우 불러오기, 고정시간 연최대 추출, 임의시간 환산</td><td>연수·결측, CF, 1시간 일자료 실측</td></tr>
+<tr><td>4단계</td><td>지점·지역빈도해석, 적합도 검정, IDF</td><td>분포형, K-S·χ²·PPCC, 재현기간별 확률강우량</td></tr>
+<tr><td>5단계</td><td>ARF·Huff 시간분포</td><td>유역면적 기준 ARF, 3분위 50%</td></tr>
+<tr><td>6단계</td><td>NRCS CN(AMC-III), 서경대 Clark 단위도, 임계지속기간</td><td>T<sub>c</sub>·K, CN, 지속기간별 첨두</td></tr>
+<tr><td>7단계</td><td>Manning 유속, Muskingum 하도추적</td><td>V·c·K, 소구간 수, 계수 C0·C1·C2, 첨두 저감·지연</td></tr>
+</tbody></table>
+<p>도구 7단계는 하나의 임계지속기간 수문곡선을 일련의 소구간으로 추적하는 계산입니다. 여러 소유역을 실제로 분할해 합성할 때는 소유역마다 같은 설정으로 6~7단계를 반복하고, 합류점에서 수문곡선을 시간별로 더해 최종 출구 홍수량을 만듭니다.</p>
+<p>이어서 읽기: <a href="/guides/clark-unit-hydrograph-and-arf.html">합리식(4㎢ 미만)과 서경대 Clark 단위도법(4㎢ 이상)</a> · <a href="/guides/fixed-to-arbitrary-rainfall.html">고정시간·임의시간 강우량 환산</a></p>
+<p class="doc-source">기술 참고: 환경부 『홍수량 산정 표준지침(2019.7)』의 대유역 소유역 분할·하도추적 기준. Muskingum(1938) 하도추적법, Manning 등류 공식, 홍수파속도–평균유속 비(넓은 직사각형 단면에서 c≈1.67V)는 수문학 표준 관계입니다. 계산 예시는 현재 도구 기본값과 구현 기준으로 정리했습니다.</p>
+</article><div class="doc-cta"><div><strong>내 유역 자료로 바로 계산해 보세요.</strong><p>Manning 유속·Muskingum 하도추적과 첨두 저감·지연을 브라우저에서 계산합니다.</p></div><a href="/flood-calc/">홍수량 산정 툴 열기 ↗</a></div></main><footer class="doc-footer"><strong>Ortho Studio</strong><p>정사영상 좌표 검토와 CAD 배치를 위한 독립 웹 도구</p><nav class="site-nav" aria-label="사이트 메뉴"><a href="/">배치 도구</a><a href="/flood-calc/">홍수량 산정 툴</a><a href="/guides/">실무 가이드</a><a href="/help.html">문제 해결</a><a href="/about.html">서비스 소개</a><a href="/contact.html">문의</a><a href="/privacy.html">개인정보처리방침</a></nav><a href="/terms.html">이용 안내 및 한계</a><p>국토지리정보원·국토정보플랫폼·Autodesk의 공식 서비스가 아닙니다.</p></footer></body></html>

@@ -37,6 +37,30 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://orthostudio.github.io/guides/fixed-to-arbitrary-rainfall.html</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://orthostudio.github.io/guides/regional-frequency-l-moments.html</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://orthostudio.github.io/guides/clark-unit-hydrograph-and-arf.html</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://orthostudio.github.io/guides/muskingum-channel-routing.html</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://orthostudio.github.io/flood-calc/</loc>
     <lastmod>2026-12-20</lastmod>
     <changefreq>weekly</changefreq>
