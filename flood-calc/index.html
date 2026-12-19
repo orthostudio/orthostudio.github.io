@@ -350,6 +350,8 @@
   .site-bar a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
   .site-bar .site-back { color: var(--text); }
   .site-bar .site-links { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .site-bar a[aria-current="page"],
+  .site-footer a[aria-current="page"] { color: var(--text); text-decoration: underline; text-decoration-color: var(--blue); text-underline-offset: 4px; }
   .site-footer {
     max-width: 1080px;
     margin: 8px auto 0;
@@ -371,14 +373,11 @@
 <body>
 <div class="wrap">
   <nav class="site-bar" aria-label="사이트 메뉴">
-    <a class="site-back" href="/">← Ortho Studio (정사영상 CAD 배치)</a>
+    <a class="site-back" href="/">River Studio</a>
     <div class="site-links">
+      <a href="/ortho/">정사영상 배치</a>
+      <a href="/flood-calc/" aria-current="page">홍수량 산정</a>
       <a href="/guides/">실무 가이드</a>
-      <a href="/help.html">문제 해결</a>
-      <a href="/about.html">서비스 소개</a>
-      <a href="/terms.html">이용 안내</a>
-      <a href="/privacy.html">개인정보처리방침</a>
-      <a href="/contact.html">문의</a>
     </div>
   </nav>
   <div class="hero">
@@ -935,10 +934,12 @@
 </div>
 
 <footer class="site-footer">
-  <strong>Ortho Studio · 토목·수자원 실무 툴</strong>
-  <p>정사영상 CAD 배치 도구(Ortho Studio)와 홍수량 산정 표준지침 자동화 툴을 함께 제공하는 독립 실무 도구 사이트입니다. 입력한 자료와 계산은 브라우저에서만 처리됩니다.</p>
-  <nav aria-label="사이트 안내">
-    <a href="/">← Ortho Studio (정사영상 CAD 배치)</a>
+  <strong>River Studio · 수자원·토목 실무 툴</strong>
+  <p>정사영상 CAD 배치 도구(Ortho Studio)와 홍수량 산정 표준지침 자동화 툴을 제공하는 수자원·토목 설계 실무 툴 허브입니다. 입력한 자료와 계산은 브라우저에서만 처리됩니다.</p>
+  <nav aria-label="사이트 메뉴">
+    <a href="/">River Studio</a>
+    <a href="/ortho/">정사영상 배치</a>
+    <a href="/flood-calc/" aria-current="page">홍수량 산정</a>
     <a href="/guides/">실무 가이드</a>
     <a href="/help.html">문제 해결</a>
     <a href="/about.html">서비스 소개</a>
