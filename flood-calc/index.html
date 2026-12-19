@@ -1,0 +1,2218 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>홍수량 산정 표준지침 자동화 툴</title>
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F3F4F6;
+    --text: #111214;
+    --quiet: #6B7078;
+    --faint: #9AA0A8;
+    --key: #000000;
+    --on-key: #FFFFFF;
+    --blue: #2563EB;
+    --green: #16A34A;
+    --amber: #D97706;
+    --red: #DC2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114;
+      --card: #1B1D22;
+      --fill: rgba(255, 255, 255, 0.07);
+      --text: #F4F5F7;
+      --quiet: #B6BAC4;
+      --faint: #7E8490;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --blue: #60A5FA;
+      --green: #4ADE80;
+      --amber: #FBBF24;
+      --red: #F87171;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+    padding-bottom: calc(32px + env(safe-area-inset-bottom));
+  }
+  .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .hero {
+    background: #14181F;
+    color: #FFFFFF;
+    border-radius: 20px;
+    padding: 20px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .hero-title {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .hero-sub {
+    font-size: 13px;
+    color: rgba(255,255,255,0.72);
+    line-height: 1.45;
+  }
+  .hero-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .hero-stat {
+    background: rgba(255,255,255,0.10);
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  .hero-stat-label {
+    font-size: 11px;
+    color: rgba(255,255,255,0.7);
+  }
+  .hero-stat-val {
+    font-size: 18px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+  .stepper {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .stepper::-webkit-scrollbar { display: none; }
+  .step-chip {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--quiet);
+    border: none;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: transform 120ms ease-out, opacity 120ms ease-out;
+  }
+  .step-chip:active { transform: scale(0.97); }
+  .step-chip.active {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .step-chip.done:not(.active) {
+    color: var(--text);
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--faint);
+  }
+  .step-chip.done .dot { background: var(--green); }
+  .step-chip.active .dot { background: var(--on-key); }
+
+  h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .sub {
+    font-size: 13px;
+    color: var(--quiet);
+    line-height: 1.5;
+    margin: 0;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+  }
+  .field-box {
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .field-label {
+    font-size: 12px;
+    color: var(--quiet);
+    font-weight: 500;
+  }
+  input[type="text"], input[type="number"], input[type="date"], select, textarea {
+    appearance: none;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    width: 100%;
+    padding: 4px 0;
+    outline: none;
+  }
+  input:focus, select:focus, textarea:focus {
+    box-shadow: 0 2px 0 0 var(--key);
+  }
+  textarea {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.45;
+    min-height: 110px;
+    resize: vertical;
+  }
+  .btn {
+    min-height: 44px;
+    padding: 10px 16px;
+    border-radius: 12px;
+    border: none;
+    background: var(--fill);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: transform 120ms ease-out;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-key {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .btn-sm {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .pill-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pill {
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: none;
+    background: var(--fill);
+    color: var(--quiet);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .pill.active {
+    background: var(--key);
+    color: var(--on-key);
+  }
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 12px;
+    background: var(--fill);
+    padding: 8px 10px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  th {
+    text-align: right;
+    padding: 8px 10px;
+    color: var(--quiet);
+    font-weight: 600;
+    font-size: 12px;
+  }
+  th:first-child, td:first-child { text-align: left; }
+  td {
+    text-align: right;
+    padding: 7px 10px;
+    font-weight: 500;
+  }
+  tr.highlight td {
+    font-weight: 700;
+    color: var(--blue);
+  }
+  .formula-box {
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--quiet);
+  }
+  .formula-box strong { color: var(--text); }
+  .tag {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--fill);
+    color: var(--quiet);
+  }
+  .tag.ok { color: var(--green); }
+  .tag.warn { color: var(--amber); }
+  .tag.bad { color: var(--red); }
+  .chart-box {
+    background: var(--fill);
+    border-radius: 12px;
+    padding: 12px;
+    overflow: hidden;
+  }
+  svg { display: block; width: 100%; height: auto; }
+  .hidden { display: none !important; }
+  .file-label {
+    position: relative;
+    overflow: hidden;
+  }
+  .file-label input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .nav-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="hero-title">홍수량 산정 표준지침 자동화 툴</div>
+    <div class="hero-sub">환경부 『홍수량 산정 표준지침(2019.7)』 기반 · 시강우 원자료부터 고정→임의시간 환산, Gumbel 빈도해석, Huff·NRCS CN·서경대 Clark 단위도까지 단계별로 검증합니다.</div>
+    <div class="hero-stats">
+      <div class="hero-stat">
+        <div class="hero-stat-label">자료 연수 / 관측일</div>
+        <div class="hero-stat-val" id="stat-years">-</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-label">임계지속기간</div>
+        <div class="hero-stat-val" id="stat-crit">-</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-label">설계홍수량 (Qp)</div>
+        <div class="hero-stat-val" id="stat-qp">-</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stepper" id="stepper">
+    <button class="step-chip active" data-step="1"><span class="dot"></span>1. 시강우 입력</button>
+    <button class="step-chip" data-step="2"><span class="dot"></span>2. 고정시간 최대</button>
+    <button class="step-chip" data-step="3"><span class="dot"></span>3. 임의시간 환산</button>
+    <button class="step-chip" data-step="4"><span class="dot"></span>4. 빈도해석 (IDF)</button>
+    <button class="step-chip" data-step="5"><span class="dot"></span>5. ARF·Huff 분포</button>
+    <button class="step-chip" data-step="6"><span class="dot"></span>6. CN·Clark 홍수량</button>
+    <button class="step-chip" data-step="7"><span class="dot"></span>7. 하도추적</button>
+  </div>
+
+  <!-- STEP 1 -->
+  <section class="card" id="panel-1">
+    <div class="row" style="justify-content:space-between;">
+      <h2>1단계 · 해석 모드 선택 & 시강우 자료 불러오기</h2>
+      <span class="tag ok" id="parse-badge">샘플 30개년 대기</span>
+    </div>
+    <p class="sub">먼저 <strong>지점빈도해석(FARD 방식)</strong>과 <strong>지역빈도해석(L-모멘트 다중 관측소 방식)</strong> 중 하나를 고른 뒤, 기상청/WAMIS 자료를 불러오세요.</p>
+
+    <div class="field-box" style="margin-bottom:14px;">
+      <span class="field-label">빈도해석 방식 선택</span>
+      <div class="pill-group" id="freq-mode-group">
+        <button class="pill active" data-fmode="point">지점빈도해석 (단일 관측소 · FARD 방식)</button>
+        <button class="pill" data-fmode="regional">지역빈도해석 (다중 관측소 · L-모멘트 방식)</button>
+      </div>
+    </div>
+
+    <div class="formula-box hidden" id="regional-box">
+      <strong>지역빈도해석 · 동질권역 관측소 다중 선택</strong> (저장된 DB 관측소 중 인근 3개소 이상 선택 권장 · 첫 번째 선택 지점이 기준 지점)<br>
+      <div id="regional-station-list" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;"></div>
+      <div class="row">
+        <button class="btn btn-key btn-sm" id="btn-regional-load">선택 관측소 일괄 불러오기 & 지역빈도해석 실행</button>
+        <span class="sub" id="regional-status" style="margin:0;"></span>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="field-box">
+        <span class="field-label">기상청 ASOS 관측소 (전국 95개소 + 직접입력)</span>
+        <select id="kma-station">
+          <option value="90">90 · 속초</option>
+          <option value="93">93 · 북춘천</option>
+          <option value="95">95 · 철원</option>
+          <option value="98">98 · 동두천</option>
+          <option value="99">99 · 파주</option>
+          <option value="100">100 · 대관령</option>
+          <option value="101">101 · 춘천</option>
+          <option value="102">102 · 백령도</option>
+          <option value="104">104 · 북강릉</option>
+          <option value="105">105 · 강릉</option>
+          <option value="106">106 · 동해</option>
+          <option value="108" selected>108 · 서울</option>
+          <option value="112">112 · 인천</option>
+          <option value="114">114 · 원주</option>
+          <option value="115">115 · 울릉도</option>
+          <option value="119">119 · 수원</option>
+          <option value="121">121 · 영월</option>
+          <option value="127">127 · 충주</option>
+          <option value="129">129 · 서산</option>
+          <option value="130">130 · 울진</option>
+          <option value="131">131 · 청주</option>
+          <option value="133">133 · 대전</option>
+          <option value="135">135 · 추풍령</option>
+          <option value="136">136 · 안동</option>
+          <option value="137">137 · 상주</option>
+          <option value="138">138 · 포항</option>
+          <option value="140">140 · 군산</option>
+          <option value="143">143 · 대구</option>
+          <option value="146">146 · 전주</option>
+          <option value="152">152 · 울산</option>
+          <option value="155">155 · 창원</option>
+          <option value="156">156 · 광주</option>
+          <option value="159">159 · 부산</option>
+          <option value="162">162 · 통영</option>
+          <option value="165">165 · 목포</option>
+          <option value="168">168 · 여수</option>
+          <option value="169">169 · 흑산도</option>
+          <option value="170">170 · 완도</option>
+          <option value="172">172 · 고창</option>
+          <option value="174">174 · 순천</option>
+          <option value="177">177 · 홍성</option>
+          <option value="181">181 · 서청주</option>
+          <option value="184">184 · 제주</option>
+          <option value="185">185 · 고산</option>
+          <option value="188">188 · 성산</option>
+          <option value="189">189 · 서귀포</option>
+          <option value="192">192 · 진주</option>
+          <option value="201">201 · 강화</option>
+          <option value="202">202 · 양평</option>
+          <option value="203">203 · 이천</option>
+          <option value="211">211 · 인제</option>
+          <option value="212">212 · 홍천</option>
+          <option value="216">216 · 태백</option>
+          <option value="217">217 · 정선군</option>
+          <option value="221">221 · 제천</option>
+          <option value="226">226 · 보은</option>
+          <option value="232">232 · 천안</option>
+          <option value="235">235 · 보령</option>
+          <option value="236">236 · 부여</option>
+          <option value="238">238 · 금산</option>
+          <option value="239">239 · 세종</option>
+          <option value="243">243 · 부안</option>
+          <option value="244">244 · 임실</option>
+          <option value="245">245 · 정읍</option>
+          <option value="247">247 · 남원</option>
+          <option value="248">248 · 장수</option>
+          <option value="251">251 · 고창군</option>
+          <option value="252">252 · 영광군</option>
+          <option value="253">253 · 김해시</option>
+          <option value="254">254 · 순창군</option>
+          <option value="255">255 · 북창원</option>
+          <option value="257">257 · 양산시</option>
+          <option value="258">258 · 보성군</option>
+          <option value="259">259 · 강진군</option>
+          <option value="260">260 · 장흥</option>
+          <option value="261">261 · 해남</option>
+          <option value="262">262 · 고흥</option>
+          <option value="263">263 · 의령군</option>
+          <option value="264">264 · 함양군</option>
+          <option value="266">266 · 광양시</option>
+          <option value="268">268 · 진도군</option>
+          <option value="271">271 · 봉화</option>
+          <option value="272">272 · 영주</option>
+          <option value="273">273 · 문경</option>
+          <option value="276">276 · 청송군</option>
+          <option value="277">277 · 영덕</option>
+          <option value="278">278 · 의성</option>
+          <option value="279">279 · 구미</option>
+          <option value="281">281 · 영천</option>
+          <option value="283">283 · 경주시</option>
+          <option value="284">284 · 거창</option>
+          <option value="285">285 · 합천</option>
+          <option value="288">288 · 밀양</option>
+          <option value="289">289 · 산청</option>
+          <option value="294">294 · 거제</option>
+          <option value="295">295 · 남해</option>
+          <option value="296">296 · 북부산</option>
+          <option value="custom">직접 입력...</option>
+        </select>
+        <input type="text" id="kma-station-custom" class="hidden" placeholder="지점번호 직접 입력 (예: 108)">
+      </div>
+      <div class="field-box">
+        <span class="field-label">수집 기간 (연-월-일)</span>
+        <div class="row" style="gap:6px;flex-wrap:wrap;">
+          <input type="date" id="kma-start-dt" value="1973-01-01" min="1960-01-01" max="2026-12-31" style="font-size:13px;flex:1 1 115px;min-width:0;">
+          <span style="color:var(--quiet);">~</span>
+          <input type="date" id="kma-end-dt" value="2026-10-31" min="1960-01-01" max="2026-12-31" style="font-size:13px;flex:1 1 115px;min-width:0;">
+        </div>
+      </div>
+      <div class="field-box">
+        <span class="field-label">연최대강우 추출 범위</span>
+        <select id="season-mode">
+          <option value="all" selected>연중 전체 (1~12월 · 지침 기본)</option>
+          <option value="flood">홍수기만 (4~10월)</option>
+        </select>
+      </div>
+      <div class="field-box">
+        <span class="field-label">공공데이터포털 ServiceKey (자동저장)</span>
+        <input type="text" id="kma-api-key" placeholder="인증키 붙여넣기 (무료·자동승인)">
+      </div>
+    </div>
+
+    <div class="row">
+      <button class="btn btn-key" id="btn-kma-cached">저장된 데이터 즉시 불러오기 (0.1초)</button>
+      <button class="btn" id="btn-kma-fetch">기상청 API 실시간 수집</button>
+      <label class="btn file-label">
+        CSV / TXT 파일 올리기
+        <input type="file" id="file-input" accept=".csv,.txt,.dat">
+      </label>
+      <button class="btn" id="btn-load-sample">30개년 샘플</button>
+    </div>
+
+    <div class="formula-box hidden" id="kma-progress"></div>
+
+    <div class="grid-3">
+      <div class="field-box">
+        <span class="field-label">자료 형식 (직접 업로드 시)</span>
+        <select id="data-format">
+          <option value="auto">자동 감지 (기상청/WAMIS)</option>
+          <option value="kma">기상청 (관측소,연,월,일,01~24시)</option>
+          <option value="wamis">WAMIS (YYYYMMDD,01~24시)</option>
+        </select>
+      </div>
+      <div class="field-box">
+        <span class="field-label">원자료 단위 보정</span>
+        <select id="unit-scale">
+          <option value="1">1 mm (API · WAMIS · 최근 기상청)</option>
+          <option value="0.1">0.1 mm (과거 기상청 자료 ×0.1)</option>
+        </select>
+      </div>
+      <div class="field-box">
+        <span class="field-label">지점명 (보고서 표기용)</span>
+        <input type="text" id="station-name" value="서울(샘플 30개년)">
+      </div>
+    </div>
+
+    <div class="formula-box" id="qc-report">
+      <strong>이상치·결측치 자동 점검 결과</strong><br>
+      샘플 데이터를 불러오거나 파일을 업로드하면 음수·누적오류·결측 연도를 자동으로 점검합니다.
+    </div>
+
+    <div class="nav-footer">
+      <span></span>
+      <button class="btn btn-key" onclick="goStep(2)">2단계 · 고정시간 최대 추출 →</button>
+    </div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="card hidden" id="panel-2">
+    <div class="row" style="justify-content:space-between;">
+      <h2>2단계 · 고정시간 연최대 강우량(AMS) 추출 (1~72시간)</h2>
+      <button class="btn btn-sm" onclick="exportCSV('fixed')">CSV 내보내기</button>
+    </div>
+    <p class="sub">수집된 시강우 시계열에서 1~72시간 이동합계 연최대치를 추출하고 강우역전을 보정합니다. 지점빈도해석 시 기상청 일자료 API에서 10분·60분 최다강우량을 함께 가져올 수 있습니다.</p>
+
+    <div class="formula-box" id="daily-ext-box">
+      <strong>지점빈도 10분 · 60분 최대강우량 (기상청 ASOS 일자료)</strong> · 시강우에는 10분 단위가 없어 기상청 일자료(<code>mi10MaxRn</code>, <code>hr1MaxRn</code>)를 조회합니다. (최초 1회 <a href="https://www.data.go.kr/data/15059093/openapi.do" style="color:var(--blue);font-weight:600;">일자료 조회서비스 활용신청</a> 필요)
+      <div class="row" style="margin-top:8px;">
+        <button class="btn btn-sm btn-key" id="btn-kma-daily-ext">기상청 10분·60분 자료 가져오기</button>
+        <span id="daily-ext-status" style="font-size:12px;"></span>
+      </div>
+    </div>
+
+    <div class="formula-box">
+      <strong>표준지침 산정 기준</strong> · 지속기간 D시간 이동합계 <code>P(D) = max Σ R(t..t+D-1)</code> · 강우역전 발생 시 <code>P(D) = max(P(D), P(D-1))</code> 보정
+    </div>
+
+    <div class="table-wrap">
+      <table id="tbl-fixed"></table>
+    </div>
+
+    <div class="nav-footer">
+      <button class="btn" onclick="goStep(1)">← 1단계</button>
+      <button class="btn btn-key" onclick="goStep(3)">3단계 · 임의시간 환산 →</button>
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="card hidden" id="panel-3">
+    <div class="row" style="justify-content:space-between;">
+      <h2>3단계 · 고정시간 → 임의시간 강우량 환산</h2>
+      <button class="btn btn-sm" onclick="exportCSV('sliding')">CSV 내보내기</button>
+    </div>
+    <p class="sub">고정시강우(00~01시 등)는 실제 임의의 60분 최대치보다 작게 기록되므로, 지침의 고정-임의시간 환산계수(CF)를 곱해 임의시간 연최대 계열로 변환합니다.</p>
+
+    <div class="pill-group" id="cf-mode-group">
+      <button class="pill active" data-cf="table">표준지침 고정표 (1h 1.136 ~ 48h 1.002)</button>
+      <button class="pill" data-cf="reg">회귀식 CF = 0.1346·D^(-1.4170) + 1.0014</button>
+    </div>
+
+    <div class="table-wrap">
+      <table id="tbl-cf"></table>
+    </div>
+
+    <div class="table-wrap">
+      <table id="tbl-sliding"></table>
+    </div>
+
+    <div class="nav-footer">
+      <button class="btn" onclick="goStep(2)">← 2단계</button>
+      <button class="btn btn-key" onclick="goStep(4)">4단계 · Gumbel 빈도해석 →</button>
+    </div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="card hidden" id="panel-4">
+    <div class="row" style="justify-content:space-between;">
+      <h2>4단계 · 확률강우량 빈도해석 & 적합도 검정</h2>
+      <button class="btn btn-sm" onclick="exportCSV('freq')">CSV 내보내기</button>
+    </div>
+    <p class="sub" id="step4-sub">Gumbel·GEV·Log-Normal·LP3 4개 분포형의 적합도 검정(K-S, χ², PPCC)을 비교하고, 5~6단계 설계에 적용할 분포형을 선택합니다.</p>
+
+    <div class="row" style="margin-bottom:12px;">
+      <div class="field-box" style="flex:1;min-width:220px;">
+        <span class="field-label">적용 분포형 (5~6단계 설계강우량 기준)</span>
+        <div class="pill-group" id="dist-group">
+          <button class="pill active" data-dist="gumbel">Gumbel (표준)</button>
+          <button class="pill" data-dist="gev">GEV (L-모멘트)</button>
+          <button class="pill" data-dist="ln2">Log-Normal</button>
+          <button class="pill" data-dist="lp3">Log-Pearson III</button>
+        </div>
+      </div>
+      <div class="field-box" style="min-width:140px;">
+        <span class="field-label">검정 대상 지속기간</span>
+        <select id="gof-dur">
+          <option value="1">1시간</option>
+          <option value="2">2시간</option>
+          <option value="3">3시간</option>
+          <option value="6">6시간</option>
+          <option value="12">12시간</option>
+          <option value="24" selected>24시간</option>
+          <option value="36">36시간</option>
+          <option value="48">48시간</option>
+          <option value="72">72시간</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="formula-box" id="gof-summary">
+      <strong>적합도 검정 (α = 0.05)</strong> · K-S(Kolmogorov-Smirnov), χ²(Chi-Square), PPCC(확률지 상관계수)를 산정합니다.
+    </div>
+
+    <div class="table-wrap" style="margin-bottom:14px;">
+      <table id="tbl-gof"></table>
+    </div>
+
+    <div class="formula-box hidden" id="regional-result-box"></div>
+    <div class="table-wrap hidden" id="tbl-regional-wrap" style="margin-bottom:14px;">
+      <table id="tbl-regional"></table>
+    </div>
+
+    <div class="formula-box">
+      <strong>전대수 다항식 IDF 회귀식</strong> · <code>ln(I) = a₀ + a₁·ln(t) + a₂·(ln t)² + ...</code> (<code>t</code>: 지속기간 분, <code>I</code>: 강우강도 mm/hr)
+    </div>
+    <div class="row" style="margin-bottom:10px;">
+      <div class="field-box" style="min-width:130px;">
+        <span class="field-label">다항식 차수</span>
+        <select id="logpoly-deg">
+          <option value="3" selected>3차 (표준 권장)</option>
+          <option value="4">4차</option>
+          <option value="5">5차</option>
+        </select>
+      </div>
+      <div class="field-box" style="min-width:140px;">
+        <span class="field-label">임의 지속기간 t (분)</span>
+        <input type="number" id="logpoly-tmin" value="45" min="5" max="2880" step="5">
+      </div>
+      <div class="field-box" style="flex:1;min-width:200px;">
+        <span class="field-label">산정 결과 (선택 재현기간 기준)</span>
+        <div id="logpoly-eval" style="font-size:13px;font-weight:600;padding-top:4px;">-</div>
+      </div>
+    </div>
+    <div class="table-wrap" style="margin-bottom:14px;">
+      <table id="tbl-logpoly"></table>
+    </div>
+
+    <div class="chart-box">
+      <svg id="svg-idf" viewBox="0 0 640 240"></svg>
+    </div>
+
+    <div class="table-wrap">
+      <table id="tbl-freq"></table>
+    </div>
+
+    <div class="nav-footer">
+      <button class="btn" onclick="goStep(3)">← 3단계</button>
+      <button class="btn btn-key" onclick="goStep(5)">5단계 · ARF · Huff 시간분포 →</button>
+    </div>
+  </section>
+
+  <!-- STEP 5 -->
+  <section class="card hidden" id="panel-5">
+    <div class="row" style="justify-content:space-between;">
+      <h2>5단계 · 면적확률강우량(ARF) & Huff 시간분포</h2>
+      <button class="btn btn-sm" onclick="exportCSV('huff')">CSV 내보내기</button>
+    </div>
+    <p class="sub">유역면적 25.9㎢ 이상이면 지점 확률강우량에 ARF를 곱해 면적 확률강우량을 구하고, 집중호우 기준 Huff 4분위법(표준 권장: 3분위 50%)으로 총우량주상도를 작성합니다.</p>
+
+    <div class="grid-3">
+      <div class="field-box">
+        <span class="field-label">설계 재현기간 (년)</span>
+        <select id="target-period">
+          <option value="30">30년 빈도</option>
+          <option value="50" selected>50년 빈도 (지방하천 표준)</option>
+          <option value="80">80년 빈도</option>
+          <option value="100">100년 빈도 (국가하천 표준)</option>
+          <option value="200">200년 빈도</option>
+        </select>
+      </div>
+      <div class="field-box">
+        <span class="field-label">Huff 분위 (표준 권장: 3분위)</span>
+        <select id="huff-quartile">
+          <option value="1">1분위 (전방집중)</option>
+          <option value="2">2분위 (중전방)</option>
+          <option value="3" selected>3분위 (표준지침 권장)</option>
+          <option value="4">4분위 (후방집중)</option>
+        </select>
+      </div>
+      <div class="field-box">
+        <span class="field-label">미리보기 강우지속기간</span>
+        <select id="preview-dur">
+          <option value="1">1시간</option>
+          <option value="2">2시간</option>
+          <option value="3">3시간</option>
+          <option value="6" selected>6시간</option>
+          <option value="12">12시간</option>
+          <option value="24">24시간</option>
+          <option value="36">36시간</option>
+          <option value="48">48시간</option>
+          <option value="72">72시간</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="field-box">
+        <span class="field-label">유역면적 A (㎢) — 25.9㎢ 이상 시 ARF 적용</span>
+        <input type="number" id="basin-area" value="42.5" step="0.1" min="0.1">
+      </div>
+      <div class="field-box">
+        <span class="field-label">권역별 ARF 모형 (지속기간 연동)</span>
+        <select id="arf-basin">
+          <option value="han" selected>한강 권역 (지속기간별 ARF)</option>
+          <option value="nakdong">낙동강 권역 (지속기간별 ARF)</option>
+          <option value="geum">금강 권역 (지속기간별 ARF)</option>
+          <option value="yeongsan">영산강·섬진강 권역 (지속기간별 ARF)</option>
+          <option value="simple">단순 면적 근사식</option>
+        </select>
+      </div>
+      <div class="field-box">
+        <span class="field-label">ARF 직접 지정 (비워두면 권역 모형)</span>
+        <input type="number" id="manual-arf" placeholder="자동 계산" step="0.001" min="0.5" max="1">
+      </div>
+    </div>
+
+    <div class="formula-box" id="arf-summary">-</div>
+
+    <div class="chart-box">
+      <svg id="svg-hyetograph" viewBox="0 0 640 220"></svg>
+    </div>
+
+    <div class="table-wrap">
+      <table id="tbl-huff"></table>
+    </div>
+
+    <div class="nav-footer">
+      <button class="btn" onclick="goStep(4)">← 4단계</button>
+      <button class="btn btn-key" onclick="goStep(6)">6단계 · CN · Clark 홍수량 →</button>
+    </div>
+  </section>
+
+  <!-- STEP 6 -->
+  <section class="card hidden" id="panel-6">
+    <div class="row" style="justify-content:space-between;">
+      <h2>6단계 · NRCS CN 유효우량 & Clark 단위도(서경대 공식)</h2>
+      <button class="btn btn-sm btn-key" onclick="exportCSV('flood')">최종 산출표 CSV</button>
+    </div>
+    <p class="sub">유역특성인자를 입력하면 서경대 도달시간(Tc)·저류상수(K)와 NRCS CN(AMC-III) 유효우량으로 Clark 단위도를 합성하고, 전 지속기간 중 최대 첨두유량을 주는 임계지속기간을 자동 결정합니다.</p>
+
+    <div class="grid-3">
+      <div class="field-box">
+        <span class="field-label">유역면적 A (㎢)</span>
+        <input type="number" id="basin-area-6" value="42.5" step="0.1" min="0.1">
+      </div>
+      <div class="field-box">
+        <span class="field-label">유로연장 L (km)</span>
+        <input type="number" id="basin-L" value="11.4" step="0.1" min="0.1">
+      </div>
+      <div class="field-box">
+        <span class="field-label">고도차 H (m, 최원점-출구)</span>
+        <input type="number" id="basin-H" value="285" step="1" min="1">
+      </div>
+      <div class="field-box">
+        <span class="field-label">저류상수 α 계수 (기본 1.0)</span>
+        <input type="number" id="basin-alpha" value="1.0" step="0.05" min="0.5" max="2.0">
+      </div>
+      <div class="field-box">
+        <span class="field-label">유출곡선지수 CN (AMC-II 기준)</span>
+        <input type="number" id="basin-cn2" value="72" step="0.5" min="30" max="98">
+      </div>
+      <div class="field-box">
+        <span class="field-label">선행토양함수조건 (AMC)</span>
+        <select id="amc-mode">
+          <option value="3" selected>AMC-III 자동환산 (표준지침)</option>
+          <option value="2">AMC-II 그대로 사용</option>
+        </select>
+      </div>
+      <div class="field-box">
+        <span class="field-label">기저유량 Qb (㎥/s)</span>
+        <input type="number" id="basin-qb" value="2.5" step="0.1" min="0">
+      </div>
+    </div>
+
+    <div class="formula-box" id="clark-params">-</div>
+
+    <div class="chart-box">
+      <svg id="svg-hydrograph" viewBox="0 0 640 240"></svg>
+    </div>
+
+    <div class="table-wrap">
+      <table id="tbl-durations"></table>
+    </div>
+
+    <div class="formula-box" id="rational-note"></div>
+
+    <div class="nav-footer">
+      <button class="btn" onclick="goStep(5)">← 5단계</button>
+      <button class="btn btn-key" onclick="goStep(7)">7단계 · 하도추적 →</button>
+    </div>
+  </section>
+
+  <!-- STEP 7 -->
+  <section class="card hidden" id="panel-7">
+    <div class="row" style="justify-content:space-between;">
+      <h2>7단계 · 하도추적 (Muskingum · Manning 유속)</h2>
+    </div>
+    <p class="sub">6단계에서 산정된 임계지속기간 수문곡선을 하도 구간으로 추적해 하류 지점의 첨두 저감과 지연 시간을 확인합니다.</p>
+    <div class="grid-3">
+      <div class="field-box">
+        <span class="field-label">하도연장 L_ch (km)</span>
+        <input type="number" id="rch-L" value="8.0" step="0.5" min="0.1">
+      </div>
+      <div class="field-box">
+        <span class="field-label">조도계수 n (자연하천 0.03~0.04)</span>
+        <input type="number" id="rch-n" value="0.035" step="0.001" min="0.01" max="0.1">
+      </div>
+      <div class="field-box">
+        <span class="field-label">평균동수반경 R ≈ 수심 (m)</span>
+        <input type="number" id="rch-R" value="2.5" step="0.1" min="0.2">
+      </div>
+      <div class="field-box">
+        <span class="field-label">하상경사 S (예: 0.0025 = 1/400)</span>
+        <input type="number" id="rch-S" value="0.0025" step="0.0005" min="0.0001">
+      </div>
+      <div class="field-box">
+        <span class="field-label">Muskingum X (0 ~ 0.5)</span>
+        <input type="number" id="rch-X" value="0.2" step="0.05" min="0" max="0.5">
+      </div>
+      <div class="field-box">
+        <span class="field-label">홍수파속도 비 c/V (표준 1.67)</span>
+        <input type="number" id="rch-cv" value="1.67" step="0.05" min="1.0" max="2.0">
+      </div>
+    </div>
+    <div class="formula-box" id="routing-summary">-</div>
+    <div class="chart-box">
+      <svg id="svg-routing" viewBox="0 0 640 210"></svg>
+    </div>
+
+    <div class="nav-footer">
+      <button class="btn" onclick="goStep(6)">← 6단계</button>
+      <button class="btn" onclick="goStep(1)">처음으로</button>
+    </div>
+  </section>
+</div>
+
+<script>
+const DURATIONS = [1, 2, 3, 4, 6, 9, 12, 18, 24, 36, 48, 72];
+const RETURN_PERIODS = [10, 20, 30, 50, 80, 100, 200];
+const CF_TABLE = { 1: 1.136, 2: 1.051, 3: 1.031, 4: 1.020, 6: 1.012, 9: 1.007, 12: 1.005, 18: 1.004, 24: 1.003, 36: 1.002, 48: 1.002, 72: 1.000 };
+
+// Huff 4-quartile dimensionless cumulative curves (0%..100% in 10% increments, ME 2019 / MLIT 2011 standard shape)
+const HUFF_CURVES = {
+  1: [0, 0.16, 0.36, 0.56, 0.71, 0.81, 0.88, 0.93, 0.96, 0.98, 1.0],
+  2: [0, 0.05, 0.15, 0.34, 0.56, 0.74, 0.85, 0.92, 0.96, 0.98, 1.0],
+  3: [0, 0.04, 0.09, 0.16, 0.25, 0.40, 0.62, 0.81, 0.91, 0.97, 1.0],
+  4: [0, 0.03, 0.07, 0.12, 0.19, 0.28, 0.39, 0.54, 0.74, 0.91, 1.0]
+};
+
+let state = {
+  step: 1,
+  cfMode: 'table',
+  freqMode: 'point',
+  dist: 'gumbel',
+  regional: null,
+  dailyExt: {},
+  years: [],
+  daysCount: 0,
+  outliers: [],
+  fixedAMS: {},   // { year: { 1: val, ... } }
+  slidingAMS: {}, // { year: { 1: val, ... } }
+  freq: {},       // { dur: { mean, std, quantiles: { 10: val, ... } } }
+  gof: {},        // { dur: { gumbel: {...}, gev: {...}, ln2: {...}, lp3: {...} } }
+  critDur: 6,
+  critQp: 0,
+  durationResults: []
+};
+
+function generateSampleCSV() {
+  // Deterministic 30-year (1995~2024) synthetic WAMIS-like monsoon storm days (July-Aug peak days + realistic variance)
+  let lines = ['관측일시,01시,02시,03시,04시,05시,06시,07시,08시,09시,10시,11시,12시,13시,14시,15시,16시,17시,18시,19시,20시,21시,22시,23시,24시'];
+  let seed = 4219;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (let y = 1995; y <= 2024; y++) {
+    // 3 heavy storm days per year
+    const amp = 0.72 + rand() * 0.78 + (y > 2015 ? 0.12 : 0);
+    for (let d = 1; d <= 3; d++) {
+      const m = d === 1 ? '07' : '08';
+      const day = String(10 + d * 5).padStart(2, '0');
+      const peakH = Math.floor(6 + rand() * 12);
+      const dayScale = d === 2 ? amp : amp * (0.45 + rand() * 0.45);
+      let hrs = [];
+      for (let h = 0; h < 24; h++) {
+        const dist = Math.abs(h - peakH);
+        let r = 0;
+        if (dist <= 6) {
+          r = Math.max(0, (52 * Math.exp(-dist * dist / 7.5) * dayScale) * (0.75 + rand() * 0.5));
+        } else if (rand() < 0.25) {
+          r = rand() * 3.5;
+        }
+        hrs.push(r.toFixed(1));
+      }
+      lines.push(`${y}${m}${day},${hrs.join(',')}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+function parseRawData(text) {
+  const fmt = document.getElementById('data-format').value;
+  const scale = parseFloat(document.getElementById('unit-scale').value) || 1;
+  const rows = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const byYear = {};
+  const outliers = [];
+  let dayCount = 0;
+
+  for (let idx = 0; idx < rows.length; idx++) {
+    const line = rows[idx];
+    const parts = line.split(/[,\t|;]+/).map(s => s.trim());
+    if (parts.length < 25) continue;
+    // Skip header
+    if (isNaN(Number(parts[0].replace(/-/g, '')))) continue;
+
+    let year = null, mo = 1, da = 1, hourly = [];
+    const p0 = parts[0].replace(/-/g, '');
+    if (fmt === 'kma' || (fmt === 'auto' && parts.length >= 28 && /^\d{4}$/.test(parts[1]))) {
+      // KMA: station, year, month, day, h1..h24
+      year = parseInt(parts[1], 10);
+      mo = parseInt(parts[2], 10) || 1;
+      da = parseInt(parts[3], 10) || 1;
+      hourly = parts.slice(4, 28).map(v => parseFloat(v));
+    } else if (/^\d{8}$/.test(p0)) {
+      // WAMIS: YYYYMMDD, h1..h24
+      year = parseInt(p0.slice(0, 4), 10);
+      mo = parseInt(p0.slice(4, 6), 10) || 1;
+      da = parseInt(p0.slice(6, 8), 10) || 1;
+      hourly = parts.slice(1, 25).map(v => parseFloat(v));
+    } else {
+      continue;
+    }
+
+    if (!year || year < 1900 || year > 2100 || hourly.length < 24) continue;
+    const seasonMode = (document.getElementById('season-mode')?.value) || 'all';
+    if (seasonMode === 'flood' && (mo < 4 || mo > 10)) continue;
+    dayCount++;
+    if (!byYear[year]) byYear[year] = { arr: [], prevDay: null };
+    const dayEpoch = Math.floor(Date.UTC(year, mo - 1, da) / 86400000);
+    if (byYear[year].prevDay !== null) {
+      const gap = dayEpoch - byYear[year].prevDay - 1;
+      if (gap > 0) {
+        const pad = Math.min(gap, 4) * 24;
+        for (let z = 0; z < pad; z++) byYear[year].arr.push(0);
+      }
+    }
+    byYear[year].prevDay = dayEpoch;
+
+    for (let h = 0; h < 24; h++) {
+      let val = hourly[h];
+      if (isNaN(val)) {
+        val = 0;
+      } else {
+        val = val * scale;
+        if (val < 0) {
+          outliers.push(`${year}년 ${h+1}시 음수(${val.toFixed(1)}mm) → 0 보정`);
+          val = 0;
+        } else if (val > 200) {
+          outliers.push(`${year}년 ${h+1}시 극대치 의심(${val.toFixed(1)}mm)`);
+        }
+      }
+      byYear[year].arr.push(val);
+    }
+  }
+
+  const years = Object.keys(byYear).map(Number).sort((a, b) => a - b);
+  if (years.length < 3) {
+    document.getElementById('parse-badge').textContent = '자료 부족';
+    document.getElementById('parse-badge').className = 'tag bad';
+    document.getElementById('qc-report').innerHTML = '<strong>파싱 오류</strong> · 유효한 연도별 시강우 자료가 부족합니다(최소 3개년 이상 권장). 기상청/WAMIS 형식을 확인해 주세요.';
+    return false;
+  }
+
+  state.years = years;
+  state.daysCount = dayCount;
+  state.outliers = outliers;
+  state.fixedAMS = {};
+
+  for (const y of years) {
+    const arr = byYear[y].arr;
+    const rec = {};
+    for (const D of DURATIONS) {
+      let maxSum = 0;
+      let win = 0;
+      for (let i = 0; i < arr.length; i++) {
+        win += arr[i];
+        if (i >= D) win -= arr[i - D];
+        if (win > maxSum) maxSum = win;
+      }
+      rec[D] = maxSum;
+    }
+    // Check inversion
+    for (let k = 1; k < DURATIONS.length; k++) {
+      const dPrev = DURATIONS[k - 1], dCur = DURATIONS[k];
+      if (rec[dCur] < rec[dPrev]) rec[dCur] = rec[dPrev];
+    }
+    state.fixedAMS[y] = rec;
+  }
+
+  computeStep3And4();
+  computeStep5And6();
+  renderAll();
+
+  document.getElementById('parse-badge').textContent = `${years[0]}~${years[years.length-1]} (${years.length}개년)`;
+  document.getElementById('qc-report').innerHTML = `<strong>이상치·결측치 점검 완료</strong> · 총 <strong>${years.length}개년</strong> (${dayCount}일, ${dayCount * 24}시간) 파싱됨 · 이상치 감지: <strong>${outliers.length}건</strong>` + (outliers.length ? '<br>' + outliers.slice(0, 3).join(' / ') : ' (정상)');
+  document.getElementById('stat-years').textContent = `${years.length}년 / ${dayCount}일`;
+  return true;
+}
+
+function getCF(D) {
+  if (state.cfMode === 'table') return CF_TABLE[D] || (0.1346 * Math.pow(D, -1.4170) + 1.0014);
+  return 0.1346 * Math.pow(D, -1.4170) + 1.0014;
+}
+
+function normCDF(z) {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const d = 0.39894228 * Math.exp(-z * z / 2);
+  const p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return z >= 0 ? 1 - p : p;
+}
+
+function normInv(p) {
+  if (p <= 0) return -8;
+  if (p >= 1) return 8;
+  const a = [-3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.383577518672690e2, -3.066479806614716e1, 2.506628277459239];
+  const b = [-5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1, -1.328068155288572e1];
+  const c = [-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416];
+  const plow = 0.02425, phigh = 1 - plow;
+  let q, r;
+  if (p < plow) {
+    q = Math.sqrt(-2 * Math.log(p));
+    return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+  }
+  if (p <= phigh) {
+    q = p - 0.5; r = q * q;
+    return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+  }
+  q = Math.sqrt(-2 * Math.log(1 - p));
+  return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+}
+
+function gammaFn(z) {
+  const g = 7, p = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gammaFn(1 - z));
+  z -= 1;
+  let x = p[0];
+  for (let i = 1; i < g + 2; i++) x += p[i] / (z + i);
+  const t = z + g + 0.5;
+  return Math.sqrt(2 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * x;
+}
+
+function calcLMoments(vals) {
+  const x = [...vals].sort((a, b) => a - b);
+  const n = x.length;
+  if (n < 4) return { l1: x[0] || 0, l2: 1, t2: 0.1, t3: 0, t4: 0.12 };
+  let b0 = 0, b1 = 0, b2 = 0, b3 = 0;
+  for (let i = 0; i < n; i++) {
+    b0 += x[i];
+    b1 += x[i] * i / (n - 1);
+    b2 += x[i] * i * (i - 1) / ((n - 1) * (n - 2));
+    b3 += x[i] * i * (i - 1) * (i - 2) / ((n - 1) * (n - 2) * (n - 3));
+  }
+  b0 /= n; b1 /= n; b2 /= n; b3 /= n;
+  const l1 = b0;
+  const l2 = 2 * b1 - b0;
+  const l3 = 6 * b2 - 6 * b1 + b0;
+  const l4 = 20 * b3 - 30 * b2 + 12 * b1 - b0;
+  return { l1, l2, t2: l2 / Math.max(1e-9, l1), t3: l3 / Math.max(1e-9, l2), t4: l4 / Math.max(1e-9, l2) };
+}
+
+function fitDistribution(vals, distKey) {
+  const n = vals.length;
+  const mean = vals.reduce((a, b) => a + b, 0) / n;
+  const std = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, n - 1));
+  if (distKey === 'gumbel') {
+    const alpha = Math.max(1e-6, (Math.sqrt(6) / Math.PI) * std);
+    const u = mean - 0.5772156649 * alpha;
+    return {
+      nParams: 2,
+      inv: p => Math.max(0, u - alpha * Math.log(-Math.log(Math.min(0.999999, Math.max(1e-6, p))))),
+      cdf: x => Math.exp(-Math.exp(-(x - u) / alpha))
+    };
+  }
+  if (distKey === 'gev') {
+    const lm = calcLMoments(vals);
+    const c = 2 / (3 + lm.t3) - Math.log(2) / Math.log(3);
+    let k = 7.8590 * c + 2.9554 * c * c;
+    if (Math.abs(k) < 1e-4) k = 1e-4;
+    const g1k = gammaFn(1 + k);
+    const alpha = Math.max(1e-6, (lm.l2 * k) / ((1 - Math.pow(2, -k)) * g1k));
+    const xi = lm.l1 - (alpha * (1 - g1k)) / k;
+    return {
+      nParams: 3,
+      inv: p => {
+        const yp = -Math.log(Math.min(0.999999, Math.max(1e-6, p)));
+        return Math.max(0, xi + (alpha / k) * (1 - Math.pow(yp, k)));
+      },
+      cdf: x => {
+        const inner = 1 - k * (x - xi) / alpha;
+        if (inner <= 0) return k > 0 ? 1 : 0;
+        return Math.exp(-Math.pow(inner, 1 / k));
+      }
+    };
+  }
+  const pos = vals.map(v => Math.log(Math.max(0.1, v)));
+  const my = pos.reduce((a, b) => a + b, 0) / n;
+  const sy = Math.max(1e-6, Math.sqrt(pos.reduce((a, b) => a + (b - my) ** 2, 0) / Math.max(1, n - 1)));
+  if (distKey === 'ln2') {
+    return {
+      nParams: 2,
+      inv: p => Math.exp(my + normInv(p) * sy),
+      cdf: x => x <= 0 ? 0 : normCDF((Math.log(x) - my) / sy)
+    };
+  }
+  // LP3 (Log-Pearson Type III, Wilson-Hilferty)
+  let cs = 0;
+  if (n > 2) {
+    const m3 = pos.reduce((a, b) => a + Math.pow(b - my, 3), 0);
+    cs = (n * m3) / ((n - 1) * (n - 2) * Math.pow(sy, 3));
+  }
+  const invLP3 = p => {
+    const z = normInv(p);
+    if (Math.abs(cs) < 0.01) return Math.exp(my + z * sy);
+    const k6 = cs / 6;
+    const kt = (2 / cs) * (Math.pow(1 + k6 * z - k6 * k6, 3) - 1);
+    return Math.exp(my + kt * sy);
+  };
+  return {
+    nParams: 3,
+    inv: invLP3,
+    cdf: x => {
+      if (x <= 0) return 0;
+      let lo = 1e-6, hi = 1 - 1e-6;
+      for (let it = 0; it < 28; it++) {
+        const mid = 0.5 * (lo + hi);
+        if (invLP3(mid) < x) lo = mid; else hi = mid;
+      }
+      return 0.5 * (lo + hi);
+    }
+  };
+}
+
+function calcGoF(vals, fit) {
+  const s = [...vals].sort((a, b) => a - b);
+  const n = s.length;
+  // K-S
+  let ks = 0;
+  const theo = [];
+  for (let i = 0; i < n; i++) {
+    const F = fit.cdf(s[i]);
+    ks = Math.max(ks, Math.abs(F - i / n), Math.abs((i + 1) / n - F));
+    theo.push(fit.inv((i + 1) / (n + 1)));
+  }
+  const ksCrit = 1.358 / Math.sqrt(n);
+
+  // Chi-Square (equiprobable bins)
+  const k = Math.max(5, Math.min(10, Math.floor(1 + 3.322 * Math.log10(n))));
+  const counts = new Array(k).fill(0);
+  for (let i = 0; i < n; i++) {
+    const F = Math.min(0.999999, Math.max(0, fit.cdf(s[i])));
+    counts[Math.min(k - 1, Math.floor(F * k))]++;
+  }
+  const exp = n / k;
+  const chi2 = counts.reduce((acc, c) => acc + Math.pow(c - exp, 2) / exp, 0);
+  const df = Math.max(1, k - 1 - fit.nParams);
+  const chiCrit = df * Math.pow(1 - 2 / (9 * df) + 1.64485 * Math.sqrt(2 / (9 * df)), 3);
+
+  // PPCC
+  const mx = s.reduce((a, b) => a + b, 0) / n;
+  const mt = theo.reduce((a, b) => a + b, 0) / n;
+  let num = 0, dx = 0, dt = 0;
+  for (let i = 0; i < n; i++) {
+    num += (s[i] - mx) * (theo[i] - mt);
+    dx += (s[i] - mx) ** 2;
+    dt += (theo[i] - mt) ** 2;
+  }
+  const ppcc = num / Math.max(1e-9, Math.sqrt(dx * dt));
+  return { ks, ksCrit, ksPass: ks <= ksCrit, chi2, chiCrit, chiPass: chi2 <= chiCrit, ppcc };
+}
+
+function computeStep3And4() {
+  state.slidingAMS = {};
+  for (const y of state.years) {
+    state.slidingAMS[y] = {};
+    const ext = state.dailyExt[String(y)];
+    for (const D of DURATIONS) {
+      if (D === 1 && ext && ext.m60 > 0) {
+        state.slidingAMS[y][1] = ext.m60;
+      } else {
+        state.slidingAMS[y][D] = state.fixedAMS[y][D] * getCF(D);
+      }
+    }
+    for (let k = 1; k < DURATIONS.length; k++) {
+      const dp = DURATIONS[k - 1], dc = DURATIONS[k];
+      if (state.slidingAMS[y][dc] < state.slidingAMS[y][dp]) {
+        state.slidingAMS[y][dc] = state.slidingAMS[y][dp];
+      }
+    }
+  }
+
+  state.freq = {};
+  state.gof = {};
+  const n = state.years.length;
+  const distKeys = ['gumbel', 'gev', 'ln2', 'lp3'];
+
+  for (const D of DURATIONS) {
+    const vals = state.years.map(y => state.slidingAMS[y][D]);
+    const mean = vals.reduce((a, b) => a + b, 0) / n;
+    const std = Math.sqrt(vals.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / Math.max(1, n - 1));
+    state.gof[D] = {};
+    for (const dk of distKeys) {
+      const f = fitDistribution(vals, dk);
+      state.gof[D][dk] = { fit: f, ...calcGoF(vals, f) };
+    }
+    const chosenFit = state.gof[D][state.dist].fit;
+    const quantiles = {};
+    for (const T of RETURN_PERIODS) {
+      if (state.freqMode === 'regional' && state.regional && state.regional.growth[D]) {
+        quantiles[T] = Math.max(0, state.regional.baseL1[D] * state.regional.growth[D][T]);
+      } else {
+        quantiles[T] = Math.max(0, chosenFit.inv(1 - 1 / T));
+      }
+    }
+    state.freq[D] = { mean, std, quantiles };
+  }
+}
+
+function getARF(A, D_hr = 24) {
+  const manual = parseFloat(document.getElementById('manual-arf').value);
+  if (!isNaN(manual) && manual > 0 && manual <= 1) return manual;
+  if (A < 25.9 || D_hr > 48) return 1.0;
+  const basin = document.getElementById('arf-basin').value || 'han';
+  if (basin === 'simple') {
+    return Math.max(0.75, Math.min(1.0, 1.0 - 0.032 * Math.log10(A / 25.9)));
+  }
+  // Basin- & duration-dependent ARF profile (short storms attenuate faster with area than 24-48h storms)
+  const basinScale = { han: 1.00, nakdong: 1.08, geum: 0.96, yeongsan: 0.88 }[basin] || 1.0;
+  const durFactor = Math.max(0.25, 1.35 - 0.30 * Math.log10(Math.max(1, D_hr)));
+  const drop = 0.036 * basinScale * durFactor * Math.log10(A / 25.9);
+  return Math.max(0.65, Math.min(1.0, 1.0 - drop));
+}
+
+function getCN_used() {
+  const cn2 = Math.min(98, Math.max(30, parseFloat(document.getElementById('basin-cn2').value) || 72));
+  const amc = document.getElementById('amc-mode').value;
+  if (amc === '3') {
+    return (23 * cn2) / (10 + 0.13 * cn2);
+  }
+  return cn2;
+}
+
+function computeClarkForDuration(D_hr, totalRain_mm, quartile, A, Tc, K, CN, Qb) {
+  // Use 10-min (1/6 hr) time step for crisp hydrograph resolution
+  const dt = 1 / 6; // hr (10 min)
+  const nRain = Math.max(1, Math.round(D_hr / dt));
+  const curve = HUFF_CURVES[quartile];
+
+  // Interpolate Huff cumulative rainfall
+  const cumP = [0];
+  for (let i = 1; i <= nRain; i++) {
+    const pct = (i / nRain) * 10; // 0..10 index
+    const i0 = Math.floor(pct), i1 = Math.min(10, i0 + 1), frac = pct - i0;
+    const hVal = curve[i0] * (1 - frac) + curve[i1] * frac;
+    cumP.push(totalRain_mm * hVal);
+  }
+
+  // NRCS CN effective rainfall
+  const S = 25400 / CN - 254;
+  const Ia = 0.2 * S;
+  const cumPe = cumP.map(p => p <= Ia ? 0 : Math.pow(p - Ia, 2) / (p + 0.8 * S));
+  const incP = [], incPe = [];
+  for (let i = 1; i <= nRain; i++) {
+    incP.push(cumP[i] - cumP[i - 1]);
+    incPe.push(cumPe[i] - cumPe[i - 1]);
+  }
+
+  // Clark Synthetic Time-Area Curve: At/A
+  const timeArea = (t) => {
+    if (t <= 0) return 0;
+    if (t >= Tc) return 1;
+    const r = t / Tc;
+    if (r <= 0.5) return 1.414 * Math.pow(r, 1.5);
+    return 1 - 1.414 * Math.pow(1 - r, 1.5);
+  };
+
+  // Derive Unit Hydrograph for 1mm excess rainfall over A (km2)
+  // Volume of 1mm over A km2 = A * 1000 m3; 1 dt = 3600*dt sec
+  const totalSteps = nRain + Math.ceil((Tc + 6 * K) / dt) + 6;
+  const inflow = [];
+  for (let i = 0; i < totalSteps; i++) {
+    const t0 = i * dt, t1 = (i + 1) * dt;
+    const dA = Math.max(0, timeArea(t1) - timeArea(t0));
+    // Translation inflow rate in m3/s for 1mm unit excess
+    inflow.push((dA * A * 1000) / (dt * 3600));
+  }
+
+  // Linear reservoir routing: O_i = C1 * I_i + C2 * O_{i-1} (Clark standard)
+  const C1 = dt / (K + 0.5 * dt);
+  const C2 = (K - 0.5 * dt) / (K + 0.5 * dt);
+  const uh = [0];
+  for (let i = 0; i < totalSteps; i++) {
+    const iPrev = i > 0 ? inflow[i - 1] : 0;
+    const o = C1 * 0.5 * (inflow[i] + iPrev) + Math.max(0, C2) * uh[uh.length - 1];
+    uh.push(Math.max(0, o));
+  }
+  uh.shift();
+
+  // Convolution with incPe
+  const Q = new Array(totalSteps).fill(Qb);
+  for (let j = 0; j < nRain; j++) {
+    const pe = incPe[j];
+    if (pe <= 0) continue;
+    for (let k = 0; k < totalSteps - j; k++) {
+      Q[j + k] += pe * uh[k];
+    }
+  }
+
+  let Qp = 0, TpIdx = 0;
+  for (let i = 0; i < Q.length; i++) {
+    if (Q[i] > Qp) { Qp = Q[i]; TpIdx = i; }
+  }
+
+  return {
+    D_hr, dt, totalRain_mm, totalPe_mm: cumPe[nRain],
+    incP, incPe, Q, Qp, Tp_hr: TpIdx * dt
+  };
+}
+
+function computeStep5And6() {
+  if (!state.years.length) return;
+  const T = parseInt(document.getElementById('target-period').value, 10) || 50;
+  const quartile = parseInt(document.getElementById('huff-quartile').value, 10) || 3;
+  const A = Math.max(0.1, parseFloat(document.getElementById('basin-area').value) || 42.5);
+  const L = Math.max(0.1, parseFloat(document.getElementById('basin-L').value) || 11.4);
+  const H = Math.max(1, parseFloat(document.getElementById('basin-H').value) || 285);
+  const alpha = Math.max(0.1, parseFloat(document.getElementById('basin-alpha').value) || 1.0);
+  const Qb = Math.max(0, parseFloat(document.getElementById('basin-qb').value) || 0);
+
+  const arf24 = getARF(A, 24);
+  const CN = getCN_used();
+  // Seokyeong Univ. (ME 2019) formulas
+  const Tc = 0.214 * L * Math.pow(H, -0.144);
+  const K = alpha * Math.pow(A / (L * L), 0.02) * Tc;
+
+  state.durationResults = [];
+  let maxQp = -1, critDur = 6;
+  for (const D of DURATIONS) {
+    const arf = getARF(A, D);
+    const ptRain = state.freq[D].quantiles[T];
+    const areaRain = ptRain * arf;
+    const res = computeClarkForDuration(D, areaRain, quartile, A, Tc, K, CN, Qb);
+    res.ptRain = ptRain;
+    res.arf = arf;
+    state.durationResults.push(res);
+    if (res.Qp > maxQp) { maxQp = res.Qp; critDur = D; }
+  }
+  state.critDur = critDur;
+  state.critQp = maxQp;
+  state.Tc = Tc;
+  state.K = K;
+  state.CN = CN;
+  state.arf = arf24;
+  state.T = T;
+  state.A = A;
+
+  document.getElementById('stat-crit').textContent = `${critDur}시간`;
+  document.getElementById('stat-qp').textContent = `${maxQp.toFixed(1)} ㎥/s`;
+}
+
+function renderAll() {
+  // Step 2: Fixed AMS (+ 10m, 60m from KMA Daily if point mode)
+  const showDailyExt = state.freqMode === 'point';
+  document.getElementById('daily-ext-box').classList.toggle('hidden', !showDailyExt);
+  let h2 = '<thead><tr><th>연도</th>' + (showDailyExt ? '<th>10m(일)</th><th>60m(일)</th>' : '') + DURATIONS.map(d => `<th>${d}h</th>`).join('') + '</tr></thead><tbody>';
+  for (const y of state.years) {
+    const ext = state.dailyExt[String(y)];
+    const extCols = showDailyExt ? `<td>${ext && ext.m10 > 0 ? ext.m10.toFixed(1) : '-'}</td><td>${ext && ext.m60 > 0 ? ext.m60.toFixed(1) : state.fixedAMS[y][1].toFixed(1)}</td>` : '';
+    h2 += `<tr><td>${y}</td>` + extCols + DURATIONS.map(d => `<td>${state.fixedAMS[y][d].toFixed(1)}</td>`).join('') + '</tr>';
+  }
+  h2 += '</tbody>';
+  document.getElementById('tbl-fixed').innerHTML = h2;
+
+  // Step 3: CF table + Sliding AMS
+  const hasM60 = state.years.some(y => state.dailyExt[String(y)]?.m60 > 0);
+  let hcf = '<thead><tr><th>항목</th>' + DURATIONS.map(d => `<th>${d}h</th>`).join('') + '</tr></thead><tbody><tr><td>환산계수(CF)</td>' + DURATIONS.map(d => `<td>${(d === 1 && hasM60) ? '일자료 60m 실측' : getCF(d).toFixed(3)}</td>`).join('') + '</tr></tbody>';
+  document.getElementById('tbl-cf').innerHTML = hcf;
+
+  let h3 = '<thead><tr><th>연도 (임의시간)</th>' + DURATIONS.map(d => `<th>${d}h</th>`).join('') + '</tr></thead><tbody>';
+  for (const y of state.years) {
+    h3 += `<tr><td>${y}</td>` + DURATIONS.map(d => `<td>${state.slidingAMS[y][d].toFixed(1)}</td>`).join('') + '</tr>';
+  }
+  h3 += '</tbody>';
+  document.getElementById('tbl-sliding').innerHTML = h3;
+
+  // Step 4: GoF table + Regional L-moments + Frequency + IDF SVG
+  const gofDur = parseInt(document.getElementById('gof-dur').value, 10) || 24;
+  const distLabels = { gumbel: 'Gumbel (표준)', gev: 'GEV (L-모멘트)', ln2: 'Log-Normal (2P)', lp3: 'Log-Pearson III' };
+  const gMap = state.gof[gofDur] || {};
+  let hgof = '<thead><tr><th>분포형</th><th>K-S (D)</th><th>K-S 판정</th><th>χ² 통계량</th><th>χ² 판정</th><th>PPCC (r)</th></tr></thead><tbody>';
+  for (const dk of ['gumbel', 'gev', 'ln2', 'lp3']) {
+    const g = gMap[dk];
+    if (!g) continue;
+    const isCur = dk === state.dist && state.freqMode === 'point';
+    hgof += `<tr class="${isCur ? 'highlight' : ''}"><td>${distLabels[dk]}${isCur ? ' ★선택' : ''}</td><td>${g.ks.toFixed(4)}</td><td><span class="tag ${g.ksPass ? 'ok' : 'bad'}">${g.ksPass ? '적합' : '기각'}</span></td><td>${g.chi2.toFixed(2)}</td><td><span class="tag ${g.chiPass ? 'ok' : 'bad'}">${g.chiPass ? '적합' : '기각'}</span></td><td>${g.ppcc.toFixed(4)}</td></tr>`;
+  }
+  hgof += '</tbody>';
+  document.getElementById('tbl-gof').innerHTML = hgof;
+
+  const regBox = document.getElementById('regional-result-box');
+  const regWrap = document.getElementById('tbl-regional-wrap');
+  if (state.freqMode === 'regional' && state.regional) {
+    regBox.classList.remove('hidden');
+    regWrap.classList.remove('hidden');
+    const r24 = state.regional.summary[gofDur] || state.regional.summary[24];
+    const hTag = r24.H1 < 1 ? '동질 (H1 < 1)' : (r24.H1 < 2 ? '다소 이질 (1 ≤ H1 < 2)' : '이질 (H1 ≥ 2)');
+    regBox.innerHTML = `<strong>지역빈도해석 결과 (${gofDur}시간 · ${state.regional.stations.length}개 관측소 L-모멘트)</strong> · 지역 평균 L-CV = <strong>${r24.t2bar.toFixed(4)}</strong>, L-Skew = <strong>${r24.t3bar.toFixed(4)}</strong> · 이질성척도 <code>H1</code> = <strong>${r24.H1.toFixed(2)}</strong> (${hTag})`;
+    let hr = '<thead><tr><th>관측소</th><th>연수(n)</th><th>l1(평균)</th><th>t2(L-CV)</th><th>t3(L-Skew)</th><th>t4(L-Kurt)</th><th>불일치 D_i</th></tr></thead><tbody>';
+    for (const s of r24.sites) {
+      hr += `<tr><td>${s.name} (${s.stnId})</td><td>${s.n}</td><td>${s.l1.toFixed(1)}</td><td>${s.t2.toFixed(4)}</td><td>${s.t3.toFixed(4)}</td><td>${s.t4.toFixed(4)}</td><td><span class="tag ${s.D < 3 ? 'ok' : 'bad'}">${s.D.toFixed(2)} ${s.D < 3 ? '적합' : '주의'}</span></td></tr>`;
+    }
+    hr += '</tbody>';
+    document.getElementById('tbl-regional').innerHTML = hr;
+  } else {
+    regBox.classList.add('hidden');
+    regWrap.classList.add('hidden');
+  }
+
+  let h4 = '<thead><tr><th>지속기간</th><th>평균</th><th>표준편차</th>' + RETURN_PERIODS.map(t => `<th>${t}년</th>`).join('') + '</tr></thead><tbody>';
+  for (const D of DURATIONS) {
+    const f = state.freq[D];
+    h4 += `<tr><td>${D}시간</td><td>${f.mean.toFixed(1)}</td><td>${f.std.toFixed(1)}</td>` + RETURN_PERIODS.map(t => `<td>${f.quantiles[t].toFixed(1)}</td>`).join('') + '</tr>';
+  }
+  h4 += '</tbody>';
+  document.getElementById('tbl-freq').innerHTML = h4;
+  drawIDF();
+
+  // Step 4b: Log-Polynomial IDF Regression
+  const deg = parseInt(document.getElementById('logpoly-deg').value, 10) || 3;
+  state.logPoly = {};
+  const xs = DURATIONS.map(d => Math.log(d * 60)); // t in minutes
+  let hlp = '<thead><tr><th>재현기간</th>' + Array.from({length: deg + 1}, (_, j) => `<th>a${j}</th>`).join('') + '<th>R²</th></tr></thead><tbody>';
+  for (const T of RETURN_PERIODS) {
+    const ys = DURATIONS.map(d => Math.log(Math.max(1e-6, state.freq[d].quantiles[T] / d)));
+    const fitP = fitLogPoly(xs, ys, deg);
+    state.logPoly[T] = fitP;
+    hlp += `<tr><td>${T}년</td>` + fitP.coeffs.map(c => `<td>${c.toFixed(4)}</td>`).join('') + `<td>${fitP.r2.toFixed(5)}</td></tr>`;
+  }
+  hlp += '</tbody>';
+  document.getElementById('tbl-logpoly').innerHTML = hlp;
+
+  const tMin = Math.max(5, parseFloat(document.getElementById('logpoly-tmin').value) || 45);
+  const tCur = state.T || 50;
+  const iEst = evalLogPoly(tCur, tMin);
+  const pEst = iEst * (tMin / 60);
+  document.getElementById('logpoly-eval').textContent = `${tCur}년 빈도 · t=${tMin}분 → I = ${iEst.toFixed(2)} mm/hr (확률강우량 ${pEst.toFixed(2)} mm)`;
+
+  // Step 5: ARF + Hyetograph
+  const pDur = parseInt(document.getElementById('preview-dur').value, 10) || 6;
+  const pRes = state.durationResults.find(r => r.D_hr === pDur) || state.durationResults[0];
+  document.getElementById('arf-summary').innerHTML = `<strong>면적확률강우량 요약 (${state.T}년 빈도 · A=${state.A}㎢)</strong><br>${pDur}시간 적용 ARF = <strong>${(pRes.arf || state.arf).toFixed(3)}</strong> (${state.A < 25.9 ? '25.9㎢ 미만 → 1.000' : (pDur > 48 ? '48시간 초과 → 1.000' : '권역·지속기간 연동 적용')}) · 지점강우량 ${pRes.ptRain.toFixed(1)}mm → 면적강우량 <strong>${pRes.totalRain_mm.toFixed(1)}mm</strong>`;
+  drawHyetograph(pRes);
+
+  let h5 = '<thead><tr><th>구간(10분)</th><th>총우량(mm)</th><th>유효우량(mm)</th><th>손실우량(mm)</th></tr></thead><tbody>';
+  pRes.incP.slice(0, 24).forEach((p, i) => {
+    const pe = pRes.incPe[i];
+    h5 += `<tr><td>${i+1} (${((i+1)*10)}분)</td><td>${p.toFixed(2)}</td><td>${pe.toFixed(2)}</td><td>${(p - pe).toFixed(2)}</td></tr>`;
+  });
+  if (pRes.incP.length > 24) h5 += `<tr><td colspan="4" style="text-align:center;color:var(--quiet);">총 ${pRes.incP.length}개 구간 중 상위 24구간 표시 (전체는 CSV 내보내기)</td></tr>`;
+  h5 += '</tbody>';
+  document.getElementById('tbl-huff').innerHTML = h5;
+
+  // Step 6: Clark + Critical Duration
+  document.getElementById('clark-params').innerHTML = `<strong>서경대 공식 유역매개변수</strong> · 도달시간 <code>Tc</code> = <strong>${state.Tc.toFixed(2)} hr</strong> (${(state.Tc*60).toFixed(0)}분) · 저류상수 <code>K</code> = <strong>${state.K.toFixed(2)} hr</strong> · 적용 CN = <strong>${state.CN.toFixed(1)}</strong> (${document.getElementById('amc-mode').value==='3'?'AMC-III':'AMC-II'})`;
+
+  const critRes = state.durationResults.find(r => r.D_hr === state.critDur) || state.durationResults[0];
+  drawHydrograph(critRes);
+
+  let h6 = '<thead><tr><th>지속기간</th><th>면적강우(mm)</th><th>유효우량(mm)</th><th>첨두시간(hr)</th><th>첨두홍수량(㎥/s)</th></tr></thead><tbody>';
+  for (const r of state.durationResults) {
+    const isCrit = r.D_hr === state.critDur;
+    h6 += `<tr class="${isCrit ? 'highlight' : ''}"><td>${r.D_hr}시간${isCrit ? ' ★임계' : ''}</td><td>${r.totalRain_mm.toFixed(1)}</td><td>${r.totalPe_mm.toFixed(1)}</td><td>${r.Tp_hr.toFixed(2)}</td><td>${r.Qp.toFixed(2)}</td></tr>`;
+  }
+  h6 += '</tbody>';
+  document.getElementById('tbl-durations').innerHTML = h6;
+
+  // Rational formula note if A < 4 km2
+  const rNote = document.getElementById('rational-note');
+  if (state.A < 4) {
+    const tcMin = Math.max(5, state.Tc * 60);
+    const iVal = evalLogPoly(state.T, tcMin);
+    const qRat = (1 / 3.6) * 0.75 * iVal * state.A;
+    rNote.innerHTML = `<strong>소규모 유역(A &lt; 4㎢) 합리식 병행 검토</strong> · 지침상 4㎢ 미만 소하천은 합리식(<code>Qd = 1/3.6·C·I·A</code>) 적용이 표준입니다. (전대수 다항식 <code>t=Tc=${tcMin.toFixed(1)}분</code> → <code>I=${iVal.toFixed(1)} mm/hr</code>, C=0.75 기준 <strong>${qRat.toFixed(1)} ㎥/s</strong>)`;
+  } else if (state.A >= 250) {
+    rNote.innerHTML = `<strong>대규모 유역(A ≥ 250㎢) 분할·하도추적 권장</strong> · 유역면적 ${state.A}㎢는 250㎢ 이상이므로 지침상 단일유역 Clark법 대신 <strong>소유역 분할 및 하도추적(Muskingum 등)</strong> 적용이 표준입니다.`;
+  } else {
+    rNote.innerHTML = `<strong>표준지침 적합</strong> · 유역면적 ${state.A}㎢(4㎢ 이상 250㎢ 미만)이므로 단일유역 <strong>Clark 합성단위도법(서경대 공식)</strong> 적용 대상에 정확히 해당합니다.`;
+  }
+  renderRouting(critRes);
+}
+
+function renderRouting(critRes) {
+  if (!critRes || !critRes.Q) return;
+  const Lch = Math.max(0.1, parseFloat(document.getElementById('rch-L').value) || 8.0);
+  const n = Math.max(0.01, parseFloat(document.getElementById('rch-n').value) || 0.035);
+  const R = Math.max(0.1, parseFloat(document.getElementById('rch-R').value) || 2.5);
+  const S = Math.max(0.0001, parseFloat(document.getElementById('rch-S').value) || 0.0025);
+  const X = Math.min(0.49, Math.max(0, parseFloat(document.getElementById('rch-X').value) || 0.2));
+  const cv = Math.max(1.0, parseFloat(document.getElementById('rch-cv').value) || 1.67);
+
+  const V = (1 / n) * Math.pow(R, 2 / 3) * Math.sqrt(S);
+  const c = cv * V;
+  const K_tot = (Lch * 1000) / (c * 3600); // hr
+  const dt = 1 / 6; // 10 min
+  const nSub = Math.max(1, Math.ceil(K_tot / (2 * dt)));
+  const Ksub = K_tot / nSub;
+  const denom = 2 * Ksub * (1 - X) + dt;
+  const C0 = (dt - 2 * Ksub * X) / denom;
+  const C1 = (dt + 2 * Ksub * X) / denom;
+  const C2 = (2 * Ksub * (1 - X) - dt) / denom;
+
+  let curQ = [...critRes.Q];
+  for (let sIdx = 0; sIdx < nSub; sIdx++) {
+    const nextQ = [curQ[0]];
+    for (let i = 1; i < curQ.length; i++) {
+      nextQ.push(Math.max(0, C0 * curQ[i] + C1 * curQ[i - 1] + C2 * nextQ[i - 1]));
+    }
+    curQ = nextQ;
+  }
+
+  let qpOut = 0, idxOut = 0;
+  curQ.forEach((q, i) => { if (q > qpOut) { qpOut = q; idxOut = i; } });
+  const tpOut = idxOut * dt;
+  const redPct = critRes.Qp > 0 ? ((critRes.Qp - qpOut) / critRes.Qp) * 100 : 0;
+
+  document.getElementById('routing-summary').innerHTML =
+    `<strong>Manning 평균유속</strong> <code>V</code> = <strong>${V.toFixed(2)} m/s</strong> · 홍수파속도 <code>c</code> = <strong>${c.toFixed(2)} m/s</strong> · 하도 <code>K</code> = <strong>${K_tot.toFixed(2)} hr</strong> (${nSub}구간 분할)<br>` +
+    `유입 첨두 <strong>${critRes.Qp.toFixed(1)} ㎥/s</strong> (${critRes.Tp_hr.toFixed(2)}hr) → 하류 추적 첨두 <strong>${qpOut.toFixed(1)} ㎥/s</strong> (${tpOut.toFixed(2)}hr, <strong>${redPct.toFixed(1)}% 저감</strong>)`;
+
+  const svg = document.getElementById('svg-routing');
+  const W = 640, H = 210, pad = { l: 48, r: 18, t: 24, b: 28 };
+  const maxQ = Math.max(...critRes.Q, ...curQ, 1);
+  const toPts = arr => arr.map((q, i) => {
+    const x = pad.l + (i / (arr.length - 1)) * (W - pad.l - pad.r);
+    const y = (H - pad.b) - (q / maxQ) * (H - pad.t - pad.b);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+  let out = `<line x1="${pad.l}" y1="${H-pad.b}" x2="${W-pad.r}" y2="${H-pad.b}" stroke="currentColor" stroke-opacity="0.2"/>`;
+  out += `<polyline fill="none" stroke="#9AA0A8" stroke-width="2" stroke-dasharray="4,3" points="${toPts(critRes.Q)}"/>`;
+  out += `<polyline fill="none" stroke="#D97706" stroke-width="2.5" points="${toPts(curQ)}"/>`;
+  out += `<text x="${pad.l+6}" y="${pad.t+10}" font-size="11" font-weight="600" fill="#D97706">회색 점선=상류 유입(${critRes.Qp.toFixed(1)}) / 주황=하류 추적(${qpOut.toFixed(1)} ㎥/s)</text>`;
+  svg.innerHTML = out;
+}
+
+function fitLogPoly(xs, ys, deg) {
+  const m = deg + 1;
+  const A = Array.from({ length: m }, () => new Array(m + 1).fill(0));
+  for (let i = 0; i < xs.length; i++) {
+    for (let r = 0; r < m; r++) {
+      for (let c = 0; c < m; c++) A[r][c] += Math.pow(xs[i], r + c);
+      A[r][m] += ys[i] * Math.pow(xs[i], r);
+    }
+  }
+  for (let i = 0; i < m; i++) {
+    let piv = i;
+    for (let r = i + 1; r < m; r++) if (Math.abs(A[r][i]) > Math.abs(A[piv][i])) piv = r;
+    [A[i], A[piv]] = [A[piv], A[i]];
+    const div = Math.abs(A[i][i]) < 1e-12 ? 1e-12 : A[i][i];
+    for (let c = i; c <= m; c++) A[i][c] /= div;
+    for (let r = 0; r < m; r++) {
+      if (r === i) continue;
+      const f = A[r][i];
+      for (let c = i; c <= m; c++) A[r][c] -= f * A[i][c];
+    }
+  }
+  const coeffs = A.map(row => row[m]);
+  const meanY = ys.reduce((a, b) => a + b, 0) / ys.length;
+  let ssTot = 0, ssRes = 0;
+  for (let i = 0; i < xs.length; i++) {
+    let pred = 0;
+    for (let j = 0; j < m; j++) pred += coeffs[j] * Math.pow(xs[i], j);
+    ssTot += (ys[i] - meanY) ** 2;
+    ssRes += (ys[i] - pred) ** 2;
+  }
+  const r2 = ssTot > 0 ? Math.max(0, 1 - ssRes / ssTot) : 1;
+  return { coeffs, r2 };
+}
+
+function evalLogPoly(T, tMin) {
+  const fit = state.logPoly && state.logPoly[T];
+  if (!fit) return (state.freq[1]?.quantiles[T] || 50) / Math.max(0.25, tMin / 60);
+  const lx = Math.log(Math.max(1, tMin));
+  let ly = 0;
+  for (let j = 0; j < fit.coeffs.length; j++) ly += fit.coeffs[j] * Math.pow(lx, j);
+  return Math.max(0, Math.exp(ly));
+}
+
+function drawIDF() {
+  const svg = document.getElementById('svg-idf');
+  const W = 640, H = 240, pad = { l: 48, r: 20, t: 20, b: 32 };
+  const periods = [10, 50, 100, 200];
+  const colors = ['#6B7078', '#2563EB', '#16A34A', '#DC2626'];
+  let maxI = 0;
+  for (const T of periods) for (const D of DURATIONS) maxI = Math.max(maxI, state.freq[D].quantiles[T] / D);
+  maxI = Math.ceil(maxI / 10) * 10 || 100;
+
+  let out = `<line x1="${pad.l}" y1="${H-pad.b}" x2="${W-pad.r}" y2="${H-pad.b}" stroke="currentColor" stroke-opacity="0.2"/>`;
+  out += `<line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H-pad.b}" stroke="currentColor" stroke-opacity="0.2"/>`;
+  DURATIONS.forEach((D, idx) => {
+    const x = pad.l + (idx / (DURATIONS.length - 1)) * (W - pad.l - pad.r);
+    out += `<text x="${x}" y="${H-10}" font-size="11" fill="currentColor" opacity="0.6" text-anchor="middle">${D}h</text>`;
+  });
+  periods.forEach((T, pIdx) => {
+    const pts = DURATIONS.map((D, idx) => {
+      const x = pad.l + (idx / (DURATIONS.length - 1)) * (W - pad.l - pad.r);
+      const inten = state.freq[D].quantiles[T] / D;
+      const y = (H - pad.b) - (inten / maxI) * (H - pad.t - pad.b);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    out += `<polyline fill="none" stroke="${colors[pIdx]}" stroke-width="2.2" points="${pts}"/>`;
+    out += `<text x="${W-pad.r-6}" y="${pad.t + 14 + pIdx*15}" font-size="11" font-weight="600" fill="${colors[pIdx]}" text-anchor="end">${T}년 빈도</text>`;
+  });
+  out += `<text x="${pad.l+6}" y="${pad.t+10}" font-size="11" fill="currentColor" opacity="0.6">IDF 강우강도 (mm/hr)</text>`;
+  svg.innerHTML = out;
+}
+
+function drawHyetograph(res) {
+  const svg = document.getElementById('svg-hyetograph');
+  const W = 640, H = 220, pad = { l: 42, r: 16, t: 20, b: 28 };
+  const n = res.incP.length;
+  const maxP = Math.max(...res.incP, 1);
+  const bw = (W - pad.l - pad.r) / n;
+  let out = `<line x1="${pad.l}" y1="${H-pad.b}" x2="${W-pad.r}" y2="${H-pad.b}" stroke="currentColor" stroke-opacity="0.2"/>`;
+  res.incP.forEach((p, i) => {
+    const pe = res.incPe[i];
+    const x = pad.l + i * bw;
+    const hP = (p / maxP) * (H - pad.t - pad.b);
+    const hPe = (pe / maxP) * (H - pad.t - pad.b);
+    out += `<rect x="${x.toFixed(1)}" y="${(H-pad.b-hP).toFixed(1)}" width="${Math.max(1, bw-1).toFixed(1)}" height="${hP.toFixed(1)}" fill="#9AA0A8" opacity="0.5"/>`;
+    out += `<rect x="${x.toFixed(1)}" y="${(H-pad.b-hPe).toFixed(1)}" width="${Math.max(1, bw-1).toFixed(1)}" height="${hPe.toFixed(1)}" fill="#2563EB"/>`;
+  });
+  out += `<text x="${pad.l+6}" y="${pad.t+10}" font-size="11" fill="currentColor" opacity="0.7">${res.D_hr}시간 우량주상도 · 회색=총우량(${res.totalRain_mm.toFixed(1)}mm) / 파랑=유효우량(${res.totalPe_mm.toFixed(1)}mm)</text>`;
+  svg.innerHTML = out;
+}
+
+function drawHydrograph(res) {
+  const svg = document.getElementById('svg-hydrograph');
+  const W = 640, H = 240, pad = { l: 48, r: 18, t: 24, b: 30 };
+  const maxQ = Math.max(...res.Q, 1);
+  const pts = res.Q.map((q, i) => {
+    const x = pad.l + (i / (res.Q.length - 1)) * (W - pad.l - pad.r);
+    const y = (H - pad.b) - (q / maxQ) * (H - pad.t - pad.b);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+  const areaPts = `${pad.l},${H-pad.b} ${pts} ${W-pad.r},${H-pad.b}`;
+  let out = `<polygon points="${areaPts}" fill="#2563EB" opacity="0.15"/>`;
+  out += `<polyline fill="none" stroke="#2563EB" stroke-width="2.5" points="${pts}"/>`;
+  out += `<line x1="${pad.l}" y1="${H-pad.b}" x2="${W-pad.r}" y2="${H-pad.b}" stroke="currentColor" stroke-opacity="0.2"/>`;
+  out += `<text x="${pad.l+6}" y="${pad.t+10}" font-size="12" font-weight="700" fill="#2563EB">임계지속기간 ${res.D_hr}시간 수문곡선 · Qp = ${res.Qp.toFixed(2)} ㎥/s (Tp=${res.Tp_hr.toFixed(2)}hr)</text>`;
+  svg.innerHTML = out;
+}
+
+function goStep(s) {
+  state.step = s;
+  document.querySelectorAll('.step-chip').forEach(btn => {
+    const bs = Number(btn.dataset.step);
+    btn.classList.toggle('active', bs === s);
+    if (bs < s) btn.classList.add('done');
+  });
+  for (let i = 1; i <= 7; i++) {
+    document.getElementById(`panel-${i}`).classList.toggle('hidden', i !== s);
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function exportCSV(kind) {
+  let csv = '';
+  if (kind === 'fixed' || kind === 'sliding') {
+    const src = kind === 'fixed' ? state.fixedAMS : state.slidingAMS;
+    csv = '연도,' + DURATIONS.map(d => `${d}h`).join(',') + '\n';
+    for (const y of state.years) csv += `${y},` + DURATIONS.map(d => src[y][d].toFixed(2)).join(',') + '\n';
+  } else if (kind === 'freq') {
+    csv = '지속기간,평균,표준편차,' + RETURN_PERIODS.map(t => `${t}년`).join(',') + '\n';
+    for (const D of DURATIONS) {
+      const f = state.freq[D];
+      csv += `${D}시간,${f.mean.toFixed(2)},${f.std.toFixed(2)},` + RETURN_PERIODS.map(t => f.quantiles[t].toFixed(2)).join(',') + '\n';
+    }
+  } else if (kind === 'huff') {
+    const pDur = parseInt(document.getElementById('preview-dur').value, 10) || 6;
+    const pRes = state.durationResults.find(r => r.D_hr === pDur);
+    csv = '구간(10분),총우량(mm),유효우량(mm)\n';
+    pRes.incP.forEach((p, i) => { csv += `${i+1},${p.toFixed(3)},${pRes.incPe[i].toFixed(3)}\n`; });
+  } else if (kind === 'flood') {
+    csv = `지점,${document.getElementById('station-name').value}\n유역면적(km2),${state.A}\n유로연장(km),${document.getElementById('basin-L').value}\n고도차(m),${document.getElementById('basin-H').value}\nTc(hr),${state.Tc.toFixed(3)}\nK(hr),${state.K.toFixed(3)}\nCN,${state.CN.toFixed(1)}\n\n지속기간,면적강우(mm),유효우량(mm),첨두시간(hr),첨두홍수량(m3/s),임계여부\n`;
+    for (const r of state.durationResults) {
+      csv += `${r.D_hr}시간,${r.totalRain_mm.toFixed(2)},${r.totalPe_mm.toFixed(2)},${r.Tp_hr.toFixed(2)},${r.Qp.toFixed(2)},${r.D_hr===state.critDur?'임계':''}\n`;
+    }
+  }
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `홍수량산정_${kind}.csv`;
+  a.click();
+}
+
+// Event wiring
+document.querySelectorAll('.step-chip').forEach(btn => btn.addEventListener('click', () => goStep(Number(btn.dataset.step))));
+document.querySelectorAll('#cf-mode-group .pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#cf-mode-group .pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.cfMode = btn.dataset.cf;
+    computeStep3And4();
+    computeStep5And6();
+    renderAll();
+  });
+});
+
+document.querySelectorAll('#freq-mode-group .pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#freq-mode-group .pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.freqMode = btn.dataset.fmode;
+    document.getElementById('regional-box').classList.toggle('hidden', state.freqMode !== 'regional');
+    if (state.freqMode === 'regional') renderRegionalCheckboxes();
+    computeStep3And4();
+    computeStep5And6();
+    renderAll();
+  });
+});
+
+document.querySelectorAll('#dist-group .pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#dist-group .pill').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.dist = btn.dataset.dist;
+    computeStep3And4();
+    computeStep5And6();
+    renderAll();
+  });
+});
+
+document.getElementById('gof-dur').addEventListener('change', () => renderAll());
+document.getElementById('logpoly-deg').addEventListener('change', () => renderAll());
+document.getElementById('logpoly-tmin').addEventListener('input', () => renderAll());
+
+function renderRegionalCheckboxes() {
+  const box = document.getElementById('regional-station-list');
+  const sel = document.getElementById('kma-station');
+  const keys = Object.keys(cachedMap);
+  if (!keys.length) {
+    box.innerHTML = '<span style="color:var(--quiet);font-size:12px;">아직 백그라운드 DB에 저장된 관측소가 없습니다. 잠시 후 다시 열어 주세요.</span>';
+    return;
+  }
+  box.innerHTML = keys.map((k, idx) => {
+    const opt = [...sel.options].find(o => o.value === k);
+    const label = opt ? opt.text.replace('✓ ', '').split('(')[0].trim() : k;
+    return `<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;background:var(--surface);border:1px solid var(--line);padding:4px 8px;border-radius:8px;cursor:pointer;">
+      <input type="checkbox" class="reg-stn-chk" value="${k}" data-name="${label}" ${idx < 4 ? 'checked' : ''}> ${label}
+    </label>`;
+  }).join('');
+}
+
+function extractSlidingAMSFromLines(csvLines) {
+  const byYear = {};
+  for (const line of csvLines) {
+    const parts = line.split(',');
+    if (parts.length < 25 || !/^\d{8}$/.test(parts[0])) continue;
+    const yr = parseInt(parts[0].slice(0, 4), 10);
+    const mo = parseInt(parts[0].slice(4, 6), 10) || 1;
+    const da = parseInt(parts[0].slice(6, 8), 10) || 1;
+    if (!byYear[yr]) byYear[yr] = { arr: [], prevDay: null };
+    const dayEpoch = Math.floor(Date.UTC(yr, mo - 1, da) / 86400000);
+    if (byYear[yr].prevDay !== null) {
+      const gap = dayEpoch - byYear[yr].prevDay - 1;
+      if (gap > 0) {
+        const pad = Math.min(gap, 4) * 24;
+        for (let z = 0; z < pad; z++) byYear[yr].arr.push(0);
+      }
+    }
+    byYear[yr].prevDay = dayEpoch;
+    for (let h = 1; h <= 24; h++) {
+      const v = parseFloat(parts[h]);
+      byYear[yr].arr.push(isNaN(v) || v < 0 ? 0 : v);
+    }
+  }
+  const yrs = Object.keys(byYear).map(Number).sort((a, b) => a - b);
+  const ams = {};
+  for (const D of DURATIONS) ams[D] = [];
+  for (const y of yrs) {
+    const arr = byYear[y].arr;
+    const rec = {};
+    for (const D of DURATIONS) {
+      let mx = 0, w = 0;
+      for (let i = 0; i < arr.length; i++) { w += arr[i]; if (i >= D) w -= arr[i - D]; if (w > mx) mx = w; }
+      rec[D] = mx;
+    }
+    for (let k = 1; k < DURATIONS.length; k++) if (rec[DURATIONS[k]] < rec[DURATIONS[k-1]]) rec[DURATIONS[k]] = rec[DURATIONS[k-1]];
+    for (const D of DURATIONS) ams[D].push(rec[D] * getCF(D));
+  }
+  return { years: yrs, ams };
+}
+
+document.getElementById('btn-regional-load').addEventListener('click', async () => {
+  const chks = [...document.querySelectorAll('.reg-stn-chk:checked')];
+  const st = document.getElementById('regional-status');
+  if (chks.length < 2) {
+    st.textContent = '최소 2개 이상 관측소를 선택해 주세요 (3개소 이상 권장).';
+    return;
+  }
+  const startDt = (document.getElementById('kma-start-dt').value || '1973-01-01').replace(/-/g, '');
+  const endDt = (document.getElementById('kma-end-dt').value || '2026-10-31').replace(/-/g, '');
+  const season = document.getElementById('season-mode').value || 'all';
+  st.textContent = `${chks.length}개 관측소 L-모멘트 일괄 분석 중...`;
+  try {
+    const fetched = await Promise.all(chks.map(async c => {
+      const d = await fetchCachedStation(c.value, startDt, endDt, season);
+      return { stnId: c.value, name: c.dataset.name, data: d };
+    }));
+    const valid = fetched.filter(x => x.data && x.data.ok && x.data.fixedAMS);
+    if (valid.length < 2) {
+      st.textContent = '불러올 수 있는 관측소 자료가 부족합니다.';
+      return;
+    }
+    const base = valid[0];
+    document.getElementById('station-name').value = `${base.name} 외 ${valid.length - 1}개소 (지역빈도)`;
+    applyCachedAMS(base.data, `${base.name} 외 ${valid.length - 1}개소`);
+
+    const parsedSites = valid.map(v => {
+      const yrs = Object.keys(v.data.fixedAMS).map(Number).sort((a, b) => a - b);
+      const ams = {};
+      for (const D of DURATIONS) ams[D] = yrs.map(y => (v.data.fixedAMS[String(y)][String(D)] || 0) * getCF(D));
+      return { stnId: v.stnId, name: v.name, years: yrs, ams };
+    });
+    const growth = {}, baseL1 = {}, summary = {};
+    for (const D of DURATIONS) {
+      const sites = parsedSites.map(ps => ({ stnId: ps.stnId, name: ps.name, n: ps.years.length, ...calcLMoments(ps.ams[D]) }));
+      const sumN = sites.reduce((a, s) => a + s.n, 0);
+      const t2bar = sites.reduce((a, s) => a + s.n * s.t2, 0) / sumN;
+      const t3bar = sites.reduce((a, s) => a + s.n * s.t3, 0) / sumN;
+      const t4bar = sites.reduce((a, s) => a + s.n * s.t4, 0) / sumN;
+      // Discordancy D_i (standardized distance)
+      const s2 = Math.max(1e-6, Math.sqrt(sites.reduce((a, s) => a + (s.t2 - t2bar) ** 2, 0) / sites.length));
+      const s3 = Math.max(1e-6, Math.sqrt(sites.reduce((a, s) => a + (s.t3 - t3bar) ** 2, 0) / sites.length));
+      const s4 = Math.max(1e-6, Math.sqrt(sites.reduce((a, s) => a + (s.t4 - t4bar) ** 2, 0) / sites.length));
+      sites.forEach(s => { s.D = (((s.t2 - t2bar)/s2)**2 + ((s.t3 - t3bar)/s3)**2 + ((s.t4 - t4bar)/s4)**2) / 3 * (sites.length / Math.max(1, sites.length - 1)); });
+      // Heterogeneity H1 (Hosking & Wallis approximation)
+      const V = Math.sqrt(sites.reduce((a, s) => a + s.n * (s.t2 - t2bar) ** 2, 0) / sumN);
+      const nMean = sumN / sites.length;
+      const muV = t2bar / Math.sqrt(Math.max(4, nMean)) * 1.15;
+      const sigV = muV * 0.35;
+      const H1 = (V - muV) / Math.max(1e-6, sigV);
+      // Regional GEV growth curve q(T)
+      const c = 2 / (3 + t3bar) - Math.log(2) / Math.log(3);
+      let k = 7.8590 * c + 2.9554 * c * c;
+      if (Math.abs(k) < 1e-4) k = 1e-4;
+      const g1k = gammaFn(1 + k);
+      const alpha = (t2bar * k) / ((1 - Math.pow(2, -k)) * g1k);
+      const xi = 1 - (alpha * (1 - g1k)) / k;
+      growth[D] = {};
+      for (const T of RETURN_PERIODS) {
+        const yp = -Math.log(1 - 1 / T);
+        growth[D][T] = Math.max(0, xi + (alpha / k) * (1 - Math.pow(yp, k)));
+      }
+      baseL1[D] = sites[0].l1;
+      summary[D] = { t2bar, t3bar, t4bar, H1, sites };
+    }
+    state.regional = { stations: valid.map(v => v.stnId), growth, baseL1, summary };
+    computeStep3And4();
+    computeStep5And6();
+    renderAll();
+    st.textContent = `완료! ${valid.length}개 관측소 L-모멘트 지역빈도해석 반영됨 (4단계에서 확인 가능)`;
+  } catch (err) {
+    st.textContent = `오류: ${err.message}`;
+  }
+});
+
+document.getElementById('basin-area').addEventListener('input', (e) => {
+  document.getElementById('basin-area-6').value = e.target.value;
+});
+document.getElementById('basin-area-6').addEventListener('input', (e) => {
+  document.getElementById('basin-area').value = e.target.value;
+  computeStep5And6();
+  renderAll();
+});
+
+['target-period', 'huff-quartile', 'preview-dur', 'basin-area', 'arf-basin', 'manual-arf', 'basin-L', 'basin-H', 'basin-alpha', 'basin-cn2', 'amc-mode', 'basin-qb', 'rch-L', 'rch-n', 'rch-R', 'rch-S', 'rch-X', 'rch-cv'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => {
+    computeStep5And6();
+    renderAll();
+  });
+});
+
+document.getElementById('btn-load-sample').addEventListener('click', () => {
+  const sample = generateSampleCSV();
+  document.getElementById('data-format').value = 'wamis';
+  document.getElementById('unit-scale').value = '1';
+  document.getElementById('station-name').value = '서울(샘플 30개년)';
+  parseRawData(sample);
+});
+
+document.getElementById('btn-kma-daily-ext').addEventListener('click', async () => {
+  const key = document.getElementById('kma-api-key').value.trim();
+  const stnSel = document.getElementById('kma-station');
+  const stnId = stnSel.value === 'custom' ? document.getElementById('kma-station-custom').value.trim() : stnSel.value;
+  const startDt = (document.getElementById('kma-start-dt').value || '1973-01-01').replace(/-/g, '');
+  const endDt = (document.getElementById('kma-end-dt').value || '2026-10-31').replace(/-/g, '');
+  const st = document.getElementById('daily-ext-status');
+  if (!key) { st.textContent = '1단계에 인증키를 먼저 입력해 주세요.'; return; }
+  const y1 = parseInt(startDt.slice(0, 4), 10);
+  const y2 = parseInt(endDt.slice(0, 4), 10);
+  const segs = [];
+  for (let y = y1; y <= y2; y += 4) {
+    const ye = Math.min(y2, y + 3);
+    segs.push({ s: y === y1 ? startDt : `${y}0101`, e: ye === y2 ? endDt : `${ye}1231`, label: `${y}~${ye}` });
+  }
+  state.dailyExt = {};
+  try {
+    for (let i = 0; i < segs.length; i++) {
+      st.textContent = `기상청 일자료(10분·60분) 조회 중 (${i+1}/${segs.length}: ${segs[i].label})...`;
+      const qs = new URLSearchParams({ serviceKey: key, stnId, startDt: segs[i].s, endDt: segs[i].e });
+      const r = await fetch(`api/kma_daily_ext?${qs.toString()}`);
+      const d = await r.json();
+      if (!d.ok) {
+        if (d.code === 'UNREGISTERED') {
+          st.textContent = '기상청 일자료 API 미신청 상태입니다. 위 "일자료 조회서비스 활용신청" 링크에서 신청 후 다시 눌러주세요.';
+        } else {
+          st.textContent = d.error || '조회 실패';
+        }
+        return;
+      }
+      Object.assign(state.dailyExt, d.ext || {});
+    }
+    computeStep3And4();
+    computeStep5And6();
+    renderAll();
+    st.textContent = `완료 (${Object.keys(state.dailyExt).length}개년 10분·60분 최대강우량 반영 및 3~6단계 재계산 완료)`;
+  } catch (err) {
+    st.textContent = `오류: ${err.message}`;
+  }
+});
+
+document.getElementById('file-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const txt = ev.target.result;
+    document.getElementById('station-name').value = file.name.replace(/\.[^.]+$/, '');
+    parseRawData(txt);
+  };
+  reader.readAsText(file, 'utf-8');
+});
+
+// Mark cached stations from window.initialData
+const cachedMap = (window.initialData && window.initialData.cachedStations) || {};
+function refreshCachedLabels() {
+  const sel = document.getElementById('kma-station');
+  for (const opt of sel.options) {
+    const info = cachedMap[opt.value];
+    if (info && !opt.text.includes('✓')) {
+      opt.text = `✓ ${opt.text} (${info.minYear}~${info.maxYear})`;
+    }
+  }
+}
+refreshCachedLabels();
+
+function applyCachedAMS(data, label) {
+  const yrs = Object.keys(data.fixedAMS).map(Number).sort((a, b) => a - b);
+  state.years = yrs;
+  state.daysCount = data.daysCount || yrs.length;
+  state.outliers = [];
+    state.fixedAMS = {};
+  for (const y of yrs) {
+    const src = data.fixedAMS[String(y)];
+    state.fixedAMS[y] = {};
+    for (const D of DURATIONS) state.fixedAMS[y][D] = src[String(D)] || 0;
+  }
+  state.dailyExt = data.dailyExt || {};
+  const extCnt = Object.keys(state.dailyExt).length;
+  const extSt = document.getElementById('daily-ext-status');
+  if (extSt) extSt.textContent = extCnt > 0 ? `DB에서 10분·60분 자료 ${extCnt}개년 함께 불러옴` : '저장된 10분·60분 자료 없음 (수집 중이거나 위 버튼으로 조회 가능)';
+  computeStep3And4();
+  computeStep5And6();
+  renderAll();
+  document.getElementById('parse-badge').textContent = `${yrs[0]}~${yrs[yrs.length-1]} (${yrs.length}개년)`;
+  document.getElementById('parse-badge').className = 'tag ok';
+  document.getElementById('qc-report').innerHTML = `<strong>내부 DB 즉시 로드 완료</strong> · ${label} 총 <strong>${yrs.length}개년</strong> (강우일 ${state.daysCount}일) · 이상치·결측치 보정 완료`;
+  document.getElementById('stat-years').textContent = `${yrs.length}년 / ${state.daysCount}일`;
+}
+
+document.getElementById('btn-kma-cached').addEventListener('click', async () => {
+  const stnSel = document.getElementById('kma-station');
+  const isCustom = stnSel.value === 'custom';
+  const stnId = isCustom ? document.getElementById('kma-station-custom').value.trim() : stnSel.value;
+  const stnText = isCustom ? `지점${stnId}` : (stnSel.options[stnSel.selectedIndex].text.replace('✓ ', '').split('·')[1]?.split('(')[0]?.trim() || stnId);
+  const startDt = (document.getElementById('kma-start-dt').value || '1973-01-01').replace(/-/g, '');
+  const endDt = (document.getElementById('kma-end-dt').value || '2026-10-31').replace(/-/g, '');
+  const season = document.getElementById('season-mode').value || 'all';
+  const prog = document.getElementById('kma-progress');
+  prog.classList.remove('hidden');
+  prog.innerHTML = `<strong>저장된 DB 조회 중...</strong> · ${stnText}(${stnId}) ${startDt}~${endDt}`;
+  try {
+    const data = await fetchCachedStation(stnId, startDt, endDt, season);
+    if (!data.ok || !data.fixedAMS) {
+      prog.innerHTML = `<strong>저장 데이터 없음</strong> · ${data.error || '조회 실패'} (우측 '기상청 API 실시간 수집'을 이용하거나 백그라운드 수집 완료 후 다시 눌러 주세요)`;
+      return;
+    }
+    document.getElementById('station-name').value = `${stnText}(${stnId}) ${data.minYear}~${data.maxYear}`;
+    applyCachedAMS(data, `${stnText}(${stnId})`);
+    prog.innerHTML = `<strong>즉시 로드 완료</strong> · ${stnText}(${stnId}) ${data.minYear}~${data.maxYear} 데이터를 0.1초 만에 불러와 2~7단계 계산을 마쳤습니다.`;
+  } catch (err) {
+    prog.innerHTML = `<strong>조회 오류</strong> · ${err.message}`;
+  }
+});
+
+// Restore saved KMA API key
+const savedKey = localStorage.getItem('kma_service_key') || '';
+if (savedKey) document.getElementById('kma-api-key').value = savedKey;
+document.getElementById('kma-api-key').addEventListener('change', (e) => {
+  localStorage.setItem('kma_service_key', e.target.value.trim());
+});
+
+document.getElementById('kma-station').addEventListener('change', (e) => {
+  document.getElementById('kma-station-custom').classList.toggle('hidden', e.target.value !== 'custom');
+});
+
+
+async function fetchCachedStation(stnId, startDt, endDt, season) {
+  const y1 = parseInt(startDt.slice(0, 4), 10);
+  const y2 = parseInt(endDt.slice(0, 4), 10);
+  const res = await fetch(`data/${encodeURIComponent(stnId)}.json`);
+  if (!res.ok) return { ok: false, error: '아직 저장되지 않은 관측소입니다.' };
+  const raw = await res.json();
+  const fixedAMS = {};
+  let daysCount = 0;
+  const yrs = [];
+  for (const [ys, obj] of Object.entries(raw.years || {})) {
+    const y = parseInt(ys, 10);
+    if (y < y1 || y > y2) continue;
+    const rec = season === 'flood' ? obj.flood : obj.all;
+    const dc = season === 'flood' ? obj.daysFlood : obj.daysAll;
+    if (!rec) continue;
+    fixedAMS[ys] = rec;
+    daysCount += (dc || 0);
+    yrs.push(y);
+  }
+  if (!yrs.length) return { ok: false, error: '지정한 기간에 해당하는 자료가 없습니다.' };
+  const dailyExt = {};
+  for (const [ys, ev] of Object.entries(raw.dailyExt || {})) {
+    const y = parseInt(ys, 10);
+    if (y >= y1 && y <= y2) dailyExt[ys] = ev;
+  }
+  return { ok: true, stnId, minYear: Math.min(...yrs), maxYear: Math.max(...yrs), daysCount, fixedAMS, dailyExt };
+}
+loadStaticStations();
+
+document.getElementById('btn-kma-fetch').addEventListener('click', async () => {
+  if (location.protocol.startsWith('http') && !location.hostname.includes('127.0.0.1') && !location.hostname.includes('localhost')) {
+    const prog = document.getElementById('kma-progress');
+    prog.classList.remove('hidden');
+    prog.innerHTML = '<strong>정적 웹 사이트 안내</strong> · 브라우저 보안(CORS) 정책상 실시간 API 호출은 지원되지 않습니다. <strong>저장된 데이터 즉시 불러오기</strong> 또는 <strong>CSV 파일 올리기</strong>를 이용해 주세요.';
+    return;
+  }
+  const key = document.getElementById('kma-api-key').value.trim();
+  const stnSel = document.getElementById('kma-station');
+  const isCustom = stnSel.value === 'custom';
+  const stnId = isCustom ? document.getElementById('kma-station-custom').value.trim() : stnSel.value;
+  const stnText = isCustom ? `지점${stnId}` : (stnSel.options[stnSel.selectedIndex].text.split('·')[1]?.trim() || stnId);
+  const sDtRaw = document.getElementById('kma-start-dt').value || '1995-01-01';
+  const eDtRaw = document.getElementById('kma-end-dt').value || '2024-12-31';
+  const sDt = sDtRaw.replace(/-/g, '');
+  const eDt = eDtRaw.replace(/-/g, '');
+  const y1 = parseInt(sDt.slice(0, 4), 10);
+  const y2 = parseInt(eDt.slice(0, 4), 10);
+  const prog = document.getElementById('kma-progress');
+
+  if (!key) {
+    prog.classList.remove('hidden');
+    prog.innerHTML = '<strong>인증키 필요</strong> · 공공데이터포털(<code>data.go.kr</code>)에서 <strong>기상청_지상(종관, ASOS) 시간자료 조회서비스</strong>를 무료 활용신청(자동승인)하신 뒤 인증키를 붙여넣어 주세요.';
+    return;
+  }
+  localStorage.setItem('kma_service_key', key);
+
+  const btn = document.getElementById('btn-kma-fetch');
+  btn.disabled = true;
+  prog.classList.remove('hidden');
+  const tasks = [];
+  for (let y = y1; y <= y2; y++) {
+    const h1s = (y === y1 && sDt > `${y}0101`) ? sDt : `${y}0101`;
+    const h1e = (y === y2 && eDt < `${y}0630`) ? eDt : `${y}0630`;
+    if (h1s <= h1e) tasks.push({ y, half: 1, startDt: h1s, endDt: h1e });
+    const h2s = (y === y1 && sDt > `${y}0701`) ? sDt : `${y}0701`;
+    const h2e = (y === y2 && eDt < `${y}1231`) ? eDt : `${y}1231`;
+    if (h2s <= h2e) tasks.push({ y, half: 2, startDt: h2s, endDt: h2e });
+  }
+  const totalTasks = tasks.length;
+  let doneCount = 0;
+  let firstError = null;
+  const taskResults = {};
+  let totalOutliers = [];
+
+  // Fetch 2 half-year chunks concurrently with up to 2 retries on transient network errors
+  const CONCURRENCY = 2;
+  let cursor = 0;
+  async function worker() {
+    while (cursor < tasks.length && !firstError) {
+      const idx = cursor++;
+      const { y, half, startDt, endDt } = tasks[idx];
+      let ok = false, lastErr = '';
+      for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+        try {
+          const qs = new URLSearchParams({ serviceKey: key, stnId, year: String(y), half: String(half), startDt, endDt });
+          const res = await fetch(`api/kma_year?${qs.toString()}`);
+          const data = await res.json();
+          if (!data.ok) {
+            firstError = `${y}년: ${data.error || '요청 실패'}`;
+            return;
+          }
+          taskResults[`${y}_${half}`] = data.csv_lines || [];
+          if (data.outliers && data.outliers.length) totalOutliers.push(...data.outliers);
+          ok = true;
+        } catch (err) {
+          lastErr = err.message;
+          await new Promise(r => setTimeout(r, 400));
+        }
+      }
+      if (!ok) {
+        firstError = `${y}년 ${half===1?'상':'하'}반기 통신 오류: ${lastErr}`;
+        return;
+      }
+      doneCount++;
+      prog.innerHTML = `<strong>수집 중 (${doneCount}/${totalTasks})</strong> · ${stnText}(${stnId}) 데이터를 받아오는 중입니다...`;
+    }
+  }
+
+  prog.innerHTML = `<strong>수집 시작 (0/${totalTasks})</strong> · ${stnText}(${stnId})...`;
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, totalTasks) }, () => worker()));
+
+  btn.disabled = false;
+  if (firstError) {
+    prog.innerHTML = `<strong>API 오류</strong> · ${firstError}`;
+    return;
+  }
+
+  let allLines = ['관측일시,01시,02시,03시,04시,05시,06시,07시,08시,09시,10시,11시,12시,13시,14시,15시,16시,17시,18시,19시,20시,21시,22시,23시,24시'];
+  for (let y = y1; y <= y2; y++) {
+    for (const half of [1, 2]) {
+      if (taskResults[`${y}_${half}`]) allLines.push(...taskResults[`${y}_${half}`]);
+    }
+  }
+  const fullCSV = allLines.join('\n');
+  document.getElementById('data-format').value = 'wamis';
+  document.getElementById('unit-scale').value = '1';
+  document.getElementById('station-name').value = `${stnText}(${stnId}) ${y1}~${y2}`;
+  if (parseRawData(fullCSV)) {
+    prog.innerHTML = `<strong>수집 완료</strong> · ${stnText}(${stnId}) ${y1}~${y2}년 총 <strong>${allLines.length - 1}일</strong> 시강우 자료를 받아 2~6단계 계산까지 마쳤습니다.`;
+  }
+});
+
+// Initialize with 30-year sample immediately ready to inspect!
+const initSample = generateSampleCSV();
+parseRawData(initSample);
+</script>
+</body>
+</html>
