@@ -861,7 +861,8 @@
     }
 
     const terrain = { positions: tPos, indices: indices, colors: new Float32Array(vCount * 3) };
-    const water = { positions: wPos, indices: indices };
+    // zone: 수면 허용 구역(제방 마루 사이 또는 월류한 제내지) · wet: 현재 수위 아래
+    const water = { positions: wPos, indices: indices, zone: new Uint8Array(vCount), wet: new Uint8Array(vCount) };
 
     // 제방 마루 리본 (단면 방향 폭 2*halfW, 표고 방향 lift)
     const lift = 0.15 * ve + 0.15;
@@ -945,12 +946,33 @@
     if (freeboard !== undefined && freeboard !== null && isFinite(Number(freeboard))) {
       model.freeboard = Number(freeboard);
     }
-    const rows = model.rows, nRows = model.nRows, nCols = model.nCols, ve = model.ve;
+    const rows = model.rows, nRows = model.nRows, nCols = model.nCols, ve = model.ve, xs = model.xs;
     const wPos = model.water.positions;
+    const wZone = model.water.zone, wWet = model.water.wet;
     for (let r = 0; r < nRows; r++) {
-      const y = (rows[r].wl + off) * ve;
+      const row = rows[r];
+      const simWL = row.wl + off;
+      const yWet = simWL * ve;
+      const overL = simWL > row.crestLeft.el + EPS;
+      const overR = simWL > row.crestRight.el + EPS;
+      const xL = row.crestLeft.x, xR = row.crestRight.x;
       const base = r * nCols;
-      for (let c = 0; c < nCols; c++) wPos[3 * (base + c) + 1] = y;
+      for (let c = 0; c < nCols; c++) {
+        const x = xs[c];
+        // 제방 마루 사이(하도)는 수면 허용, 제방 바깥(제내지)은 월류 시에만 허용
+        const inside = (x >= xL - 1e-9 && x <= xR + 1e-9);
+        let zone;
+        if (inside) zone = 1;
+        else if (x < xL) zone = overL ? 1 : 0;
+        else zone = overR ? 1 : 0;
+        const idx = base + c;
+        const el = row.els[c];
+        const wet = (zone === 1 && el < simWL - 1e-9) ? 1 : 0;
+        wZone[idx] = zone;
+        wWet[idx] = wet;
+        // 마른(또는 제내지) 정점은 지형 아래로 내려 숨긴다
+        wPos[3 * idx + 1] = wet ? yWet : (el * ve - 1.2);
+      }
     }
     const tColors = model.terrain.colors;
     const minEl = model.minEl, maxEl = model.maxEl;
@@ -1015,10 +1037,12 @@
       positions[w++] = (wlAt[r0] + (wlAt[r1] - wlAt[r0]) * t) + lift;
       positions[w++] = pos[p0 + 2] + (pos[p1 + 2] - pos[p0 + 2]) * t;
     }
+    const wZone = model.water.zone;
     for (let r = 0; r < nRows - 1; r++) {
       const y0 = wlAt[r], y1 = wlAt[r + 1];
       const a0 = rows[r].els, a1 = rows[r + 1].els;
       for (let c = 0; c < nCols - 1; c++) {
+        if (!wZone[r * nCols + c] || !wZone[r * nCols + c + 1] || !wZone[(r + 1) * nCols + c] || !wZone[(r + 1) * nCols + c + 1]) continue;
         const ha = a0[c] * ve - y0, hb = a0[c + 1] * ve - y0, hd = a1[c] * ve - y1, he = a1[c + 1] * ve - y1;
         const sa = ha > 0, sb = hb > 0, sd = hd > 0, se = he > 0;
         if (sa === sb && sa === sd && sa === se) continue;
@@ -1184,12 +1208,14 @@
     }
 
     // 수면 (3DFACE, 2칸 간격으로 단순화)
-    const wStride = Math.max(1, Math.round(o.waterStride || 2));
+    const wStride = Math.max(1, Math.round(o.waterStride || (nCols >= 81 ? 2 : 1)));
     const rIdx = indexStride(nRows, wStride);
     const cIdx = indexStride(nCols, wStride);
+    const wWet = model.water.wet;
     for (let ri = 0; ri < rIdx.length - 1; ri++) {
       for (let ci = 0; ci < cIdx.length - 1; ci++) {
         const r0 = rIdx[ri], r1 = rIdx[ri + 1], c0 = cIdx[ci], c1 = cIdx[ci + 1];
+        if (!wWet[r0 * nCols + c0] || !wWet[r0 * nCols + c1] || !wWet[r1 * nCols + c0] || !wWet[r1 * nCols + c1]) continue;
         const pa = plan(r0, c0), pb = plan(r0, c1), pd = plan(r1, c0), pe = plan(r1, c1);
         const za = rows[r0].wl + off, zb = rows[r1].wl + off;
         face('WATER_3D', [
@@ -1290,7 +1316,7 @@
     }
 
     // ---- water surface (2칸 간격)
-    const wStride = Math.max(1, Math.round(o.waterStride || 2));
+    const wStride = Math.max(1, Math.round(o.waterStride || (nCols >= 81 ? 2 : 1)));
     const rIdx = indexStride(nRows, wStride);
     const cIdx = indexStride(nCols, wStride);
     out.push('o water_level');
@@ -1311,12 +1337,15 @@
         wMap[rIdx[ri] + '_' + cIdx[ci]] = baseWater + ri * cIdx.length + ci;
       }
     }
+    const wWet = model.water.wet;
     for (let ri = 0; ri < rIdx.length - 1; ri++) {
       for (let ci = 0; ci < cIdx.length - 1; ci++) {
-        const a = wMap[rIdx[ri] + '_' + cIdx[ci]];
-        const b = wMap[rIdx[ri] + '_' + cIdx[ci + 1]];
-        const d = wMap[rIdx[ri + 1] + '_' + cIdx[ci]];
-        const e = wMap[rIdx[ri + 1] + '_' + cIdx[ci + 1]];
+        const r0 = rIdx[ri], r1 = rIdx[ri + 1], c0 = cIdx[ci], c1 = cIdx[ci + 1];
+        if (!wWet[r0 * nCols + c0] || !wWet[r0 * nCols + c1] || !wWet[r1 * nCols + c0] || !wWet[r1 * nCols + c1]) continue;
+        const a = wMap[r0 + '_' + c0];
+        const b = wMap[r0 + '_' + c1];
+        const d = wMap[r1 + '_' + c0];
+        const e = wMap[r1 + '_' + c1];
         out.push('f ' + a + ' ' + b + ' ' + e + ' ' + d);
       }
     }

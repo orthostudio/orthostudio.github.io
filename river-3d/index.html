@@ -522,7 +522,7 @@
         </div>
         <div class="rv-method">
           <h3>컬러맵·수면·제방 리본</h3>
-          <p>지형은 표고 램프(하상 자갈·모래톤 → 수변 호안 → 고수부지 잔디 → 제방 마루)에 경사(급한 사면은 흙톤)와 수심(시뮬레이션 수위 아래는 푸른색)을 섞어 칠하고 부드러운 법선을 사용합니다. 수면은 행별 시뮬레이션 수위의 반투명 메쉬(미세 파형·상류→하류 흐름 입자·수면 접촉 경계선)이고, 제방 마루는 상태 색상 리본과 측점 마커로 표시하며 오프셋이 바뀔 때마다 즉시 다시 판정합니다.</p>
+          <p>지형은 표고 램프(하상 자갈·모래톤 → 수변 호안 → 고수부지 잔디 → 제방 마루)에 경사(급한 사면은 흙톤)와 수심(시뮬레이션 수위 아래는 푸른색)을 섞어 칠하고 부드러운 법선을 사용합니다. 수면은 행별 시뮬레이션 수위의 반투명 메쉬(미세 파형·상류→하류 흐름 입자·수면 접촉 경계선)이고, <strong>좌·우안 제방 마루 사이(하도)에만 표시</strong>되다가 수위가 마루를 넘으면(월류) 제내지 쪽으로도 확장됩니다. 제방 마루는 상태 색상 리본과 측점 마커로 표시하며 오프셋이 바뀔 때마다 즉시 다시 판정합니다.</p>
           <span class="rv-formula">수직 과장 ve: Y = EL × ve (1× ~ 8×, 표시용)</span>
         </div>
         <div class="rv-method">
@@ -1343,6 +1343,7 @@
     if (!waterPosAttr || !model) return;
     var m = model, rows = m.rows, xs = m.xs, nRows = m.nRows, nCols = m.nCols;
     var arr = waterPosAttr.array;
+    var wet = m.water.wet;
     var t = now / 1000;
     var amp = 0.04 * (0.6 + 0.4 * m.ve) * Math.max(0.6, Math.min(1.6, m.bounds.radius / 280));
     var ve = m.ve, off = state.offset;
@@ -1351,9 +1352,11 @@
       var s = rows[r].s;
       var base = r * nCols;
       for (var c = 0; c < nCols; c++) {
+        var idx = base + c;
+        if (wet && !wet[idx]) continue; // 마른 정점·제내지는 지형 아래 숨김값 유지
         var x = xs[c];
         var wave = Math.sin((s + x * 0.35) * 0.34 + t * 1.9) * 0.62 + Math.sin((s * 0.6 - x * 0.5) * 0.55 - t * 1.3) * 0.38;
-        arr[3 * (base + c) + 1] = baseY + wave * amp;
+        arr[3 * idx + 1] = baseY + wave * amp;
       }
     }
     waterPosAttr.needsUpdate = true;
