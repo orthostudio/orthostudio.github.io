@@ -83,7 +83,7 @@
 .rv-anim-btn { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--accent-ink); background: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 6px 14px; cursor: pointer; line-height: 1.5; }
 .rv-anim-btn:hover { filter: brightness(1.06); }
 .rv-anim-btn.is-playing { background: var(--rv-over); border-color: var(--rv-over); color: #fff; }
-.rv-viewport { position: relative; height: 580px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: radial-gradient(120% 95% at 50% 0%, #f8fcfd 0%, #dfeef5 42%, #c3d9e6 100%); }
+.rv-viewport { position: relative; height: 580px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: radial-gradient(120% 95% at 50% 0%, #f7fafc 0%, #dae6ee 44%, #b7cad7 100%); }
 @media (prefers-color-scheme: dark) {
   .rv-viewport { background: radial-gradient(120% 95% at 50% 0%, #1a3a48 0%, #0d1e28 52%, #060f16 100%); }
 }
@@ -317,8 +317,8 @@
           <div class="rv-field">
             <label for="waterOpacity">수면 투명도</label>
             <div class="rv-range-row">
-              <input type="range" id="waterOpacity" min="0.1" max="0.9" step="0.05" value="0.62">
-              <output id="waterOpacityValue" for="waterOpacity">62%</output>
+              <input type="range" id="waterOpacity" min="0.1" max="0.9" step="0.05" value="0.68">
+              <output id="waterOpacityValue" for="waterOpacity">68%</output>
             </div>
           </div>
         </div>
@@ -522,7 +522,7 @@
         </div>
         <div class="rv-method">
           <h3>컬러맵·수면·제방 리본</h3>
-          <p>지형은 표고 최저~최고 구간을 5단 색상 램프로 칠하고, 현재 시뮬레이션 수위보다 낮은 정점은 푸른색(유수부)으로 혼합합니다. 수면은 행별 시뮬레이션 수위의 반투명 메쉬이고, 제방 마루는 리본과 측점 마커로 표시하며 오프셋이 바뀔 때마다 즉시 다시 판정합니다.</p>
+          <p>지형은 표고 램프(하상 자갈·모래톤 → 수변 호안 → 고수부지 잔디 → 제방 마루)에 경사(급한 사면은 흙톤)와 수심(시뮬레이션 수위 아래는 푸른색)을 섞어 칠하고 부드러운 법선을 사용합니다. 수면은 행별 시뮬레이션 수위의 반투명 메쉬(미세 파형·상류→하류 흐름 입자·수면 접촉 경계선)이고, 제방 마루는 상태 색상 리본과 측점 마커로 표시하며 오프셋이 바뀔 때마다 즉시 다시 판정합니다.</p>
           <span class="rv-formula">수직 과장 ve: Y = EL × ve (1× ~ 8×, 표시용)</span>
         </div>
         <div class="rv-method">
@@ -593,7 +593,7 @@
   var STATUS_COLOR = E.STATUS_COLOR;
 
   var state = {
-    ve: 2, offset: 0, wire: false, terrainOpacity: 0.94, waterOpacity: 0.62,
+    ve: 2, offset: 0, wire: false, terrainOpacity: 0.94, waterOpacity: 0.68,
     animating: false, animStart: 0,
     mode: 'meander', q: '', fb: '1.0', amp: '', wave: '', en: ''
   };
@@ -1264,12 +1264,12 @@
     raycaster = new THREE.Raycaster();
 
     // 3점 조명: 하늘·지면 헤미스피어 + 키(좌상 전방) + 필(우측) + 림(후방)
-    var hemi = new THREE.HemisphereLight(0xf2fbff, 0x4c5a52, 1.0);
+    var hemi = new THREE.HemisphereLight(0xf2fbff, 0x4a5750, 0.82);
     scene.add(hemi);
-    var keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+    var keyLight = new THREE.DirectionalLight(0xffffff, 1.0);
     keyLight.position.set(0.55, 1.0, 0.65);
     scene.add(keyLight);
-    var fillLight = new THREE.DirectionalLight(0xdbeaff, 0.42);
+    var fillLight = new THREE.DirectionalLight(0xdbeaff, 0.36);
     fillLight.position.set(-0.75, 0.5, 0.35);
     scene.add(fillLight);
     var rimLight = new THREE.DirectionalLight(0xfff1de, 0.30);
@@ -1448,8 +1448,8 @@
     for (var i = 1; i < normals.length; i += 3) normals[i] = 1;
     wg.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
     var wmatParams = {
-      color: 0x16599e, transparent: true, opacity: state.waterOpacity,
-      roughness: 0.12, metalness: 0.02, clearcoat: 0.9, clearcoatRoughness: 0.14,
+      color: 0x175a9f, transparent: true, opacity: state.waterOpacity,
+      roughness: 0.16, metalness: 0.02, clearcoat: 0.55, clearcoatRoughness: 0.18,
       reflectivity: 0.55, side: THREE.DoubleSide, depthWrite: false
     };
     waterMat = (THREE.MeshPhysicalMaterial ? new THREE.MeshPhysicalMaterial(wmatParams) : new THREE.MeshStandardMaterial(wmatParams));
@@ -1701,14 +1701,14 @@
     var R = b.radius;
     var pos, tgt = c.clone();
     if (name === 'upstream') {
-      pos = new THREE.Vector3(c.x, c.y + R * 0.55, c.z + R * 2.05);
+      pos = new THREE.Vector3(c.x, c.y + R * 0.55, c.z + R * 1.9);
       tgt = new THREE.Vector3(c.x, c.y - R * 0.04, c.z - R * 0.12);
     } else if (name === 'profile') {
       pos = new THREE.Vector3(c.x + R * 2.65, c.y + R * 0.30, c.z);
     } else if (name === 'top') {
       pos = new THREE.Vector3(c.x, c.y + R * 3.05, c.z - R * 0.55);
     } else {
-      pos = new THREE.Vector3(c.x + R * 1.15, c.y + R * 1.25, c.z + R * 1.25);
+      pos = new THREE.Vector3(c.x + R * 0.98, c.y + R * 0.98, c.z + R * 1.12);
     }
     camera.position.copy(pos);
     camera.near = Math.max(0.1, R * 0.004);
