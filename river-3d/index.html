@@ -1,0 +1,1832 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D 하천·홍수위 시뮬레이션 뷰어 · 여유고·월류 판정 · River Studio</title>
+<meta name="description" content="측량 횡단면 여러 개(STA·X·EL·WL)를 이어 3D 하도·홍수위 시뮬레이션을 만들고, 수위 오프셋 슬라이더와 홍수위 상승 애니메이션으로 KDS 51 50 05 여유고 대비 좌·우안 제방의 적합·여유고 부족·월류 구간을 3D로 즉시 판정합니다. 만곡·직선 샘플 2종, 직선·자연 사행·중심선 E,N 선형, 수직 과장, AutoCAD 3D DXF(3DFACE)·OBJ 메쉬·PNG 캡처 내보내기까지 브라우저에서 처리합니다.">
+<link rel="canonical" href="https://orthostudio.github.io/river-3d/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%2327594c'/%3E%3Cpath d='M7 24c4-5 8-5 13 0s9 5 13 0M7 17c4-5 8-5 13 0s9 5 13 0' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/content.css">
+<meta name="google-adsense-account" content="ca-pub-2181192700868068">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2181192700868068" crossorigin="anonymous"></script>
+<style>
+:root {
+  --rv-ok: #1f6b47; --rv-ok-bg: #e8f3ed; --rv-ok-bd: #b7d9c6;
+  --rv-warn: #8a5a10; --rv-warn-bg: #fdf3e2; --rv-warn-bd: #f0d7a8;
+  --rv-over: #b3342c; --rv-over-bg: #fbeceb; --rv-over-bd: #efc0bc;
+  --rv-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --rv-ok: #7fd8ab; --rv-ok-bg: #163125; --rv-ok-bd: #28543e;
+    --rv-warn: #f5c77e; --rv-warn-bg: #33270f; --rv-warn-bd: #5e4a22;
+    --rv-over: #ff9c94; --rv-over-bg: #3a1d1b; --rv-over-bd: #6a322d;
+  }
+}
+.rv-main { max-width: 1260px; margin: 0 auto; padding: 0 32px 72px; }
+[hidden] { display: none !important; }
+.rv-crumb { font-size: 12px; color: var(--faint); margin: 28px 0 18px; }
+.rv-crumb a { color: var(--faint); }
+.rv-hero { padding: 44px 44px; }
+.rv-hero .hub-title { font-size: 40px; letter-spacing: -1.8px; line-height: 1.25; margin: 14px 0; }
+.rv-hero .hub-lead { font-size: 16px; line-height: 1.8; }
+.rv-hero code { background: rgba(255,255,255,.14); color: #fff; font-size: 12.5px; }
+.rv-hero .hub-actions { margin-top: 24px; }
+.rv-layout { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 18px; align-items: start; }
+.rv-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; box-shadow: var(--shadow-card); min-width: 0; }
+.rv-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.rv-card-head .kicker { display: block; font-size: 11px; font-weight: 700; letter-spacing: .16em; color: var(--eyebrow); }
+.rv-card-head h2 { margin: 4px 0 0; font-size: 21px; letter-spacing: -.5px; line-height: 1.4; color: var(--ink); }
+.rv-label { display: block; font-size: 12.5px; font-weight: 700; color: var(--ink-2); margin: 12px 0 5px; line-height: 1.5; }
+.rv-label:first-child { margin-top: 0; }
+.rv-textarea { width: 100%; font-family: var(--rv-mono); font-size: 12px; line-height: 1.5; color: var(--ink); background: var(--surface-soft); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; resize: vertical; min-height: 210px; white-space: pre; }
+.rv-textarea:focus, .rv-field input:focus, .rv-field select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.rv-chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.rv-chip-btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink-2); background: var(--surface-alt); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; line-height: 1.5; }
+.rv-chip-btn:hover { border-color: var(--accent); color: var(--accent-text); }
+.rv-chip-btn.is-active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.rv-mini-btn { font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; cursor: pointer; line-height: 1.5; }
+.rv-mini-btn:hover { border-color: var(--accent); color: var(--accent-text); }
+.rv-hint { font-size: 12px; line-height: 1.65; color: var(--faint); margin: 8px 0 0; }
+.rv-hint code, .rv-caption code, .rv-card code { font-family: var(--rv-mono); font-size: 11.5px; background: var(--surface-alt); padding: 1px 5px; border-radius: 4px; color: var(--ink-2); }
+.rv-parse { font-size: 12.5px; line-height: 1.6; color: var(--muted); margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+.rv-parse.is-ok { color: var(--rv-ok); }
+.rv-parse.is-error { color: var(--rv-over); font-weight: 600; }
+.rv-divider { height: 1px; background: var(--line-soft); margin: 16px 0 12px; }
+.rv-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.rv-field { min-width: 0; }
+.rv-field label { display: block; font-size: 12px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; line-height: 1.45; }
+.rv-field input[type="text"], .rv-field select { width: 100%; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: var(--surface-soft); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.rv-field input[readonly] { color: var(--muted); background: var(--surface-alt); }
+.rv-full { grid-column: 1 / -1; }
+.rv-range-row { display: flex; align-items: center; gap: 10px; }
+.rv-range-row input[type="range"] { flex: 1 1 auto; min-width: 0; accent-color: var(--accent); }
+.rv-range-row output { flex: 0 0 auto; font-size: 12.5px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; min-width: 62px; text-align: right; }
+.rv-check-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin: 4px 0 10px; cursor: pointer; }
+.rv-check-row input { accent-color: var(--accent); width: 16px; height: 16px; }
+.rv-note { font-size: 12px; line-height: 1.65; color: var(--muted); margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--surface-alt); border: 1px solid var(--line-soft); }
+.rv-errors { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.rv-errors li { font-size: 12.5px; line-height: 1.65; padding: 8px 11px; border-radius: 8px; background: var(--rv-over-bg); border: 1px solid var(--rv-over-bd); color: var(--rv-over); font-weight: 600; overflow-wrap: anywhere; }
+.rv-warnings { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.rv-warnings li { font-size: 12.5px; line-height: 1.65; padding: 8px 11px; border-radius: 8px; background: var(--rv-warn-bg); border: 1px solid var(--rv-warn-bd); color: var(--rv-warn); overflow-wrap: anywhere; }
+.rv-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px; border: 1px solid transparent; line-height: 1.45; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rv-badge.ok { background: var(--rv-ok-bg); color: var(--rv-ok); border-color: var(--rv-ok-bd); }
+.rv-badge.warn { background: var(--rv-warn-bg); color: var(--rv-warn); border-color: var(--rv-warn-bd); }
+.rv-badge.over { background: var(--rv-over-bg); color: var(--rv-over); border-color: var(--rv-over-bd); }
+.rv-badge.neutral { background: var(--surface-alt); color: var(--muted); border-color: var(--line); }
+.rv-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.rv-toolbar .rv-spacer { flex: 1 1 auto; }
+.rv-cam-btn { font: inherit; font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--surface-alt); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; cursor: pointer; line-height: 1.5; }
+.rv-cam-btn:hover { border-color: var(--accent); color: var(--accent-text); }
+.rv-cam-btn.is-active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-text); }
+.rv-anim-btn { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--accent-ink); background: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 6px 14px; cursor: pointer; line-height: 1.5; }
+.rv-anim-btn:hover { filter: brightness(1.06); }
+.rv-anim-btn.is-playing { background: var(--rv-over); border-color: var(--rv-over); color: #fff; }
+.rv-viewport { position: relative; height: 580px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: radial-gradient(120% 95% at 50% 0%, #f8fcfd 0%, #dfeef5 42%, #c3d9e6 100%); }
+@media (prefers-color-scheme: dark) {
+  .rv-viewport { background: radial-gradient(120% 95% at 50% 0%, #1a3a48 0%, #0d1e28 52%, #060f16 100%); }
+}
+#glCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#glCanvas:active { cursor: grabbing; }
+.rv-hud { position: absolute; left: 12px; top: 12px; z-index: 4; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 9px; background: rgba(255,255,255,.86); color: #26343f; font-size: 11.5px; line-height: 1.55; font-variant-numeric: tabular-nums; box-shadow: 0 2px 10px rgba(0,0,0,.08); max-width: calc(100% - 24px); pointer-events: none; }
+.rv-hud b { font-size: 12.5px; }
+.rv-hud span { color: #4a5c68; }
+@media (prefers-color-scheme: dark) {
+  .rv-hud { background: rgba(14, 22, 28, .82); color: #e9eef2; }
+  .rv-hud span { color: #a9b8c4; }
+}
+.rv-legend { position: absolute; left: 12px; bottom: 12px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 7px 12px; border-radius: 9px; background: rgba(255,255,255,.86); color: #3a4a56; font-size: 11.5px; line-height: 1.5; box-shadow: 0 2px 10px rgba(0,0,0,.08); max-width: calc(100% - 24px); pointer-events: none; }
+.rv-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.rv-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.rv-dot.ok { background: #29bd75; }
+.rv-dot.warn { background: #f2a01a; }
+.rv-dot.over { background: #eb4033; }
+.rv-ramp { display: inline-block; width: 74px; height: 9px; border-radius: 5px; background: linear-gradient(90deg, rgb(64,102,99), rgb(102,143,115), rgb(168,179,130), rgb(204,191,150), rgb(227,219,201)); border: 1px solid rgba(0,0,0,.12); }
+.rv-legend .rv-wet { width: 14px; height: 10px; border-radius: 3px; background: rgba(38,115,201,.75); display: inline-block; }
+@media (prefers-color-scheme: dark) {
+  .rv-legend { background: rgba(14, 22, 28, .82); color: #c4cfd9; }
+}
+.rv-gl-fallback { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; padding: 28px; background: var(--surface-soft); }
+.rv-gl-fallback div { max-width: 480px; text-align: center; font-size: 13.5px; line-height: 1.75; color: var(--muted); }
+.rv-gl-fallback strong { display: block; font-size: 16px; color: var(--ink); margin-bottom: 6px; }
+.rv-water-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
+.rv-water-bar .rv-wl-control { display: flex; align-items: center; gap: 10px; flex: 1 1 280px; min-width: 0; }
+.rv-water-bar .rv-wl-control label { font-size: 12px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.rv-water-bar input[type="range"] { flex: 1 1 auto; min-width: 110px; accent-color: var(--accent); }
+.rv-water-bar output { font-size: 13.5px; font-weight: 750; color: var(--ink); font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
+.rv-summary { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rv-range-note { flex: 1 1 100%; font-size: 11.5px; color: var(--faint); line-height: 1.55; font-variant-numeric: tabular-nums; }
+.rv-export-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.rv-btn { font: inherit; font-size: 13.5px; font-weight: 700; line-height: 1.5; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.rv-btn:hover { border-color: var(--accent); color: var(--accent-text); }
+.rv-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.rv-btn.primary:hover { filter: brightness(1.06); color: var(--accent-ink); }
+.rv-btn:disabled { opacity: .45; cursor: not-allowed; }
+.rv-export-status { font-size: 12px; line-height: 1.6; color: var(--muted); margin: 8px 0 0; min-height: 1.6em; font-variant-numeric: tabular-nums; }
+.rv-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.rv-table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.55; font-variant-numeric: tabular-nums; }
+.rv-table th { background: var(--table-head); color: var(--ink-2); font-size: 11.5px; font-weight: 700; white-space: nowrap; text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.rv-table th.rv-group { text-align: center; border-left: 1px solid var(--line); }
+.rv-table th.left, .rv-table td.left { text-align: left; }
+.rv-table td { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); text-align: right; white-space: nowrap; color: var(--ink-2); }
+.rv-table tbody tr:last-child td { border-bottom: 0; }
+.rv-table td.rv-side-start, .rv-table th.rv-side-start { border-left: 1px solid var(--line-soft); }
+.rv-table tr.is-over td { background: var(--rv-over-bg); }
+.rv-table tr.is-warn td { background: var(--rv-warn-bg); }
+.rv-table td.cell-ok { color: var(--rv-ok); font-weight: 700; }
+.rv-table td.cell-warn { color: var(--rv-warn); font-weight: 700; }
+.rv-table td.cell-over { color: var(--rv-over); font-weight: 700; }
+.rv-table td.rv-empty { text-align: center; color: var(--muted); padding: 22px 12px; white-space: normal; }
+.rv-caption { font-size: 11.5px; line-height: 1.65; color: var(--faint); margin: 8px 0 0; }
+.rv-mini { margin-top: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); padding: 12px 14px 10px; }
+.rv-mini-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.rv-mini-head .kicker { font-size: 10.5px; font-weight: 700; letter-spacing: .14em; color: var(--eyebrow); }
+.rv-station-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.rv-st-chip { font: inherit; font-size: 11.5px; font-weight: 700; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; cursor: pointer; line-height: 1.5; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; }
+.rv-st-chip:hover { border-color: var(--accent); color: var(--accent-text); }
+.rv-st-chip.is-active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+#miniSvg { display: block; width: 100%; height: auto; aspect-ratio: 900 / 252; }
+.rv-mini-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--faint); margin-top: 2px; align-items: center; }
+.rv-mini-legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--ink-2); vertical-align: middle; margin-right: 4px; }
+.rv-mini-legend i.water { border-color: #2a72c9; }
+.rv-mini-legend i.req { border-top: 2px dashed #2b7a4b; }
+.rv-mini-legend i.ground { border-color: #8a7a5f; }
+.mn-grid { stroke: var(--line-soft); stroke-width: 1; }
+.mn-tick { fill: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+.mn-ground-fill { fill: rgba(160,140,100,.16); }
+.mn-ground { fill: none; stroke: #7b6a52; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.mn-water-fill { fill: rgba(60,130,215,.30); }
+.mn-water-line { stroke: #2a72c9; stroke-width: 2; fill: none; }
+.mn-req-line { stroke: #2b7a4b; stroke-width: 2; stroke-dasharray: 7 5; fill: none; }
+.mn-label { font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface-soft); stroke-width: 4px; stroke-linejoin: round; }
+.mn-label.water { fill: #2a72c9; }
+.mn-label.req { fill: #2b7a4b; }
+.mn-label.crest-ok { fill: #1f8a55; }
+.mn-label.crest-warn { fill: #b97810; }
+.mn-label.crest-over { fill: #c33a31; }
+.mn-label.note { fill: var(--faint); font-weight: 500; }
+.mn-title { font-size: 12.5px; font-weight: 750; fill: var(--ink); }
+.mn-crest { stroke: #ffffff; stroke-width: 1.6; }
+.mn-crest.ok { fill: #29a86a; }
+.mn-crest.warn { fill: #e59718; }
+.mn-crest.over { fill: #df4438; }
+.mn-dim { stroke: var(--faint); stroke-width: 1; stroke-dasharray: 3 3; }
+.rv-table tbody tr[data-station] { cursor: pointer; }
+.rv-table tbody tr[data-station]:hover td { background: var(--surface-alt); }
+.rv-table tr.is-selected td { background: var(--accent-soft); }
+.rv-table tr.is-selected td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.rv-howto { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.rv-pre { margin: 8px 0 0; padding: 12px 14px; border-radius: 9px; background: var(--surface-alt); border: 1px solid var(--line-soft); font-family: var(--rv-mono); font-size: 11.5px; line-height: 1.65; overflow-x: auto; color: var(--ink-2); white-space: pre; }
+.rv-kds-tag { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 700; letter-spacing: .02em; padding: 1px 6px; border-radius: 999px; vertical-align: middle; line-height: 1.55; background: #2a72c9; color: #fff; }
+.rv-list { font-size: 13px; line-height: 1.8; color: var(--muted); margin: 10px 0 0; padding-left: 18px; }
+.rv-list li { margin: 5px 0; }
+.rv-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rv-method { border: 1px solid var(--line-soft); border-radius: 10px; padding: 14px 16px; background: var(--surface-soft); min-width: 0; }
+.rv-method h3 { margin: 0 0 4px; font-size: 14px; letter-spacing: -.2px; line-height: 1.5; color: var(--ink); }
+.rv-method p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--muted); }
+.rv-formula { font-family: var(--rv-mono); font-size: 12px; line-height: 1.6; display: block; margin-top: 7px; color: var(--ink-2); background: var(--surface-alt); border-radius: 6px; padding: 7px 10px; overflow-x: auto; white-space: nowrap; }
+@media (max-width: 1080px) {
+  .rv-layout { grid-template-columns: 1fr; }
+  .rv-howto, .rv-methods { grid-template-columns: 1fr; }
+}
+@media (max-width: 740px) {
+  .rv-main { padding: 0 18px 56px; }
+  .rv-hero { padding: 32px 22px; }
+  .rv-hero .hub-title { font-size: 29px; letter-spacing: -1px; }
+  .rv-hero .hub-lead { font-size: 15px; }
+  .rv-card { padding: 18px 16px; }
+  .rv-viewport { height: 420px; }
+  .rv-table { font-size: 11.5px; }
+  .rv-table th, .rv-table td { padding: 7px 6px; }
+}
+@media (max-width: 480px) {
+  .rv-grid2 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header class="doc-header">
+  <a class="doc-brand" href="/">River <span>Studio</span></a>
+  <nav class="site-nav" aria-label="사이트 메뉴">
+    <a href="/">River Studio</a>
+    <a href="/ortho/">정사영상 배치</a>
+    <a href="/flood-calc/">홍수량 산정</a>
+    <a href="/cn-calc/">CN 자동 산정</a>
+    <a href="/section-calc/">횡단면 수리계산</a>
+    <a href="/river-3d/" aria-current="page">3D 하천 뷰어</a>
+    <a href="/guides/">실무 가이드</a>
+  </nav>
+</header>
+
+<main class="rv-main">
+  <div class="rv-crumb"><a href="/">홈</a> / 3D 하천 뷰어</div>
+
+  <section class="hub-hero rv-hero" aria-labelledby="rvTitle">
+    <div class="hub-eyebrow">RIVER STUDIO / 3D RIVER &amp; FLOOD LEVEL VIEWER</div>
+    <h1 class="hub-title" id="rvTitle">🌊 3D 하천·홍수위 <span>시뮬레이션 뷰어</span></h1>
+    <p class="hub-lead">측량 횡단면 여러 측점(<code>STA</code>·<code>X</code>·<code>EL</code>·<code>WL</code>)을 이어 3D 하도를 만들고, <strong>수위 오프셋 슬라이더</strong>와 <strong>홍수위 상승 애니메이션</strong>으로 좌·우안 제방의 <strong>적합(초록) / 여유고 부족(주황) / 월류(빨강)</strong> 구간을 3D 상에서 즉시 판정합니다. <code>KDS 51 50 05</code> 하천제방 여유고(표 4.1-1)를 계획홍수량 <code>Q</code>로 자동 적용하고, AutoCAD 3D DXF·OBJ 메쉬·PNG로 내보냅니다.</p>
+    <ul class="hub-points">
+      <li>횡단면 여러 측점 붙여넣기 (블록·CSV 자동 파싱)</li>
+      <li>만곡 복단면 자연하천 · 직선 정비하천 샘플 2종</li>
+      <li>수위 오프셋 −2.0 ~ +3.0 m · 홍수위 상승 애니메이션</li>
+      <li>3D 제방 마루 리본·마커 판정 · 3D DXF/OBJ/PNG 내보내기</li>
+    </ul>
+    <div class="hub-actions">
+      <a class="hub-btn primary" href="#viewer">3D 뷰어로 이동 <span aria-hidden="true">↓</span></a>
+      <a class="hub-btn ghost" href="#judgement">측점별 판정표 보기</a>
+      <a class="hub-btn ghost" href="#guide">입력 형식·기준 보기</a>
+    </div>
+  </section>
+
+  <section class="hub-section" id="viewer" aria-label="입력 및 3D 시뮬레이션">
+    <div class="rv-layout">
+
+      <aside class="rv-card" aria-labelledby="inputTitle">
+        <div class="rv-card-head">
+          <div>
+            <span class="kicker">INPUT</span>
+            <h2 id="inputTitle">측점 입력 · 조건</h2>
+          </div>
+          <button type="button" class="rv-mini-btn" id="resetBtn">기본 예시 복원</button>
+        </div>
+
+        <label class="rv-label" for="dataInput">측량 횡단면 여러 측점 <span style="font-weight:500;color:var(--faint)">(STA · X · EL · WL)</span></label>
+        <textarea class="rv-textarea" id="dataInput" rows="14" spellcheck="false" autocomplete="off" aria-describedby="parseStatus dataHint"></textarea>
+        <div class="rv-chip-row">
+          <button type="button" class="rv-chip-btn" id="sampleMeander">만곡 자연하천 (6측점)</button>
+          <button type="button" class="rv-chip-btn" id="sampleStraight">직선 정비하천 (5측점)</button>
+        </div>
+        <p class="rv-hint" id="dataHint">측점마다 <code># STA 0+000 | WL=6.40</code> 헤더를 쓰고 아래에 <code>X EL</code> 좌표를 붙여넣으세요. 엑셀의 <code>STA, X, EL, WL</code> 표를 그대로 붙여넣어도 됩니다(탭·쉼표·공백 자동 구분). 헤더·주석(#) 줄은 무시합니다.</p>
+        <p class="rv-parse" id="parseStatus" role="status" aria-live="polite"></p>
+        <ul class="rv-errors" id="errorList" hidden></ul>
+        <ul class="rv-warnings" id="warningList" hidden></ul>
+
+        <div class="rv-divider"></div>
+
+        <div class="rv-grid2">
+          <div class="rv-field">
+            <label for="qInput">계획홍수량 Q (m³/s) <span style="font-weight:500;color:var(--faint)">선택</span></label>
+            <input type="text" id="qInput" inputmode="decimal" autocomplete="off" placeholder="예: 1200">
+          </div>
+          <div class="rv-field">
+            <label for="fbInput">KDS 여유고 (m)</label>
+            <input type="text" id="fbInput" inputmode="decimal" autocomplete="off" value="1.0">
+          </div>
+          <p class="rv-note rv-full" id="fbNote" style="margin-top:0">Q를 입력하면 KDS 51 50 05 표 4.1-1이 자동 적용되고, 비우면 여유고를 직접 입력합니다.</p>
+          <div class="rv-field">
+            <label for="modeSelect">선형 모드</label>
+            <select id="modeSelect">
+              <option value="meander">자연 사행 곡선</option>
+              <option value="straight">직선 하도</option>
+              <option value="en">중심선 E,N</option>
+            </select>
+          </div>
+          <div class="rv-field">
+            <label for="veSlider">수직 과장 배율</label>
+            <div class="rv-range-row">
+              <input type="range" id="veSlider" min="1" max="8" step="0.5" value="2" aria-describedby="veValue">
+              <output id="veValue" for="veSlider">2.0×</output>
+            </div>
+          </div>
+          <div class="rv-field" id="meanderFields">
+            <label for="ampInput">사행 진폭 A (m)</label>
+            <input type="text" id="ampInput" inputmode="decimal" autocomplete="off" placeholder="자동 (연장×7%)">
+          </div>
+          <div class="rv-field" id="waveFields">
+            <label for="waveInput">사행 파장 L (m)</label>
+            <input type="text" id="waveInput" inputmode="decimal" autocomplete="off" placeholder="자동 (연장÷1.25)">
+          </div>
+          <div class="rv-field rv-full" id="enFields" hidden>
+            <label for="enInput">중심선 E,N 좌표 <span style="font-weight:500;color:var(--faint)">(한 줄에 "E N" 또는 "STA E N")</span></label>
+            <textarea class="rv-textarea" id="enInput" rows="4" spellcheck="false" autocomplete="off" placeholder="STA 0+000 100000 200000&#10;STA 0+250 100010 200250&#10;STA 0+500 100030 200500" style="min-height:88px"></textarea>
+          </div>
+        </div>
+
+        <div class="rv-divider"></div>
+
+        <label class="rv-check-row" for="wireToggle"><input type="checkbox" id="wireToggle"> 측선(측량 횡단선) 와이어프레임 표시</label>
+        <div class="rv-grid2">
+          <div class="rv-field">
+            <label for="terrainOpacity">지형 투명도</label>
+            <div class="rv-range-row">
+              <input type="range" id="terrainOpacity" min="0.25" max="1" step="0.05" value="0.94">
+              <output id="terrainOpacityValue" for="terrainOpacity">94%</output>
+            </div>
+          </div>
+          <div class="rv-field">
+            <label for="waterOpacity">수면 투명도</label>
+            <div class="rv-range-row">
+              <input type="range" id="waterOpacity" min="0.1" max="0.9" step="0.05" value="0.62">
+              <output id="waterOpacityValue" for="waterOpacity">62%</output>
+            </div>
+          </div>
+        </div>
+        <p class="rv-hint">입력·계산·3D 렌더링·내보내기는 모두 브라우저에서만 처리되며 입력 자료를 서버로 전송하지 않습니다.</p>
+      </aside>
+
+      <section class="rv-card" aria-labelledby="viewerTitle">
+        <div class="rv-card-head">
+          <div>
+            <span class="kicker">3D VIEWPORT</span>
+            <h2 id="viewerTitle">3D 하도·홍수위 시뮬레이션</h2>
+          </div>
+          <span class="rv-badge neutral" id="modeBadge">—</span>
+        </div>
+
+        <div class="rv-toolbar" role="group" aria-label="카메라 프리셋">
+          <button type="button" class="rv-cam-btn" data-cam="overview" id="camOverview">전체 조감</button>
+          <button type="button" class="rv-cam-btn" data-cam="upstream" id="camUpstream">상류→하류</button>
+          <button type="button" class="rv-cam-btn" data-cam="profile" id="camProfile">측면 종단</button>
+          <button type="button" class="rv-cam-btn" data-cam="top" id="camTop">탑뷰(평면)</button>
+          <span class="rv-spacer"></span>
+          <button type="button" class="rv-anim-btn" id="animBtn">▶ 홍수위 상승 애니메이션</button>
+        </div>
+
+        <div class="rv-viewport" id="viewportWrap">
+          <canvas id="glCanvas" aria-label="3D 하천·홍수위 시뮬레이션 뷰포트"></canvas>
+          <div class="rv-hud" id="hud"></div>
+          <div class="rv-legend" aria-label="범례">
+            <span><i class="rv-dot ok"></i>적합</span>
+            <span><i class="rv-dot warn"></i>여유고 부족</span>
+            <span><i class="rv-dot over"></i>월류</span>
+            <span>표고 <i class="rv-ramp"></i></span>
+            <span><i class="rv-wet"></i>수위 아래(유수부)</span>
+          </div>
+          <div class="rv-gl-fallback" id="glFallback" hidden>
+            <div>
+              <strong>3D 뷰포트를 표시할 수 없습니다</strong>
+              <span id="glFallbackMsg">이 브라우저 또는 기기에서 WebGL을 사용할 수 없습니다. 하단 측점별 판정표와 DXF·OBJ 내보내기는 그대로 사용할 수 있습니다.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="rv-water-bar">
+          <div class="rv-wl-control">
+            <label for="offsetSlider">수위 오프셋</label>
+            <input type="range" id="offsetSlider" min="-2" max="3" step="0.05" value="0" aria-describedby="offsetValue">
+            <output id="offsetValue" for="offsetSlider">+0.00 m</output>
+          </div>
+          <div class="rv-summary" id="summaryBadges" aria-live="polite"></div>
+          <div class="rv-range-note" id="rangeNote">—</div>
+        </div>
+
+        <div class="rv-mini" aria-label="선택 측점 2D 단면 미니뷰">
+          <div class="rv-mini-head">
+            <span class="kicker">SELECTED CROSS-SECTION (2D) · 측점을 고르면 3D와 함께 대조합니다</span>
+            <div class="rv-station-chips" id="stationChips" role="group" aria-label="측점 선택"></div>
+          </div>
+          <svg id="miniSvg" viewBox="0 0 900 252" role="img" aria-label="선택 측점 횡단면 미니뷰 (지반선·시뮬레이션 수위·필요 제방 마루)"></svg>
+          <div class="rv-mini-legend">
+            <span><i class="ground"></i>측량 지반선</span>
+            <span><i class="water"></i>시뮬레이션 수위(유수부 채움)</span>
+            <span><i class="req"></i>필요 제방 마루표고 = 시뮬 수위 + 여유고</span>
+            <span>● 좌·우안 제방 마루(판정 색)</span>
+          </div>
+        </div>
+
+        <div class="rv-export-row">
+          <button type="button" class="rv-btn primary" id="pngBtn">3D 캔버스 PNG 저장</button>
+          <button type="button" class="rv-btn" id="dxfBtn">AutoCAD 3D DXF 내려받기</button>
+          <button type="button" class="rv-btn" id="objBtn">OBJ 메쉬 내려받기</button>
+        </div>
+        <p class="rv-export-status" id="exportStatus" role="status" aria-live="polite"></p>
+        <p class="rv-hint">마우스 왼쪽 드래그 회전 · 오른쪽 드래그(또는 Shift+드래그) 이동 · 휠 확대/축소 · <strong>3D 화면 클릭 시 가장 가까운 측점이 선택</strong>되어 위 측점 칩·아래 판정표와 2D 단면 미니뷰가 함께 바뀝니다. DXF·OBJ는 현재 시뮬레이션 수위와 <strong>실제 표고(수직 과장 1×)</strong>로 생성되며(수면 메쉬는 2칸 간격), PNG는 현재 3D 화면을 그대로 저장합니다. 다운로드가 막히면 브라우저 새 탭에서 이 페이지를 열어 다시 시도하세요.</p>
+      </section>
+    </div>
+  </section>
+
+  <section class="hub-section" id="judgement" aria-labelledby="judgeTitle">
+    <div class="rv-card">
+      <div class="rv-card-head">
+        <div>
+          <span class="kicker">LEVEE FREEBOARD &amp; OVERTOPPING CHECK</span>
+          <h2 id="judgeTitle">측점별 제방 여유고·월류 판정</h2>
+        </div>
+        <span class="rv-badge neutral" id="judgeMeta">—</span>
+      </div>
+      <div class="rv-table-wrap">
+        <table class="rv-table" aria-label="측점별 제방 여유고·월류 판정">
+          <thead>
+            <tr>
+              <th scope="col" class="left" rowspan="2">측점</th>
+              <th scope="col" rowspan="2">거리 (m)</th>
+              <th scope="col" rowspan="2">기준 WL (m)</th>
+              <th scope="col" rowspan="2">시뮬 수위 (m)</th>
+              <th scope="col" class="rv-group" colspan="3">좌안 제방</th>
+              <th scope="col" class="rv-group" colspan="3">우안 제방</th>
+            </tr>
+            <tr>
+              <th scope="col" class="rv-side-start">마루고 (m)</th>
+              <th scope="col">여유(+) / 부족(−) (m)</th>
+              <th scope="col">판정</th>
+              <th scope="col" class="rv-side-start">마루고 (m)</th>
+              <th scope="col">여유(+) / 부족(−) (m)</th>
+              <th scope="col">판정</th>
+            </tr>
+          </thead>
+          <tbody id="judgeBody">
+            <tr><td class="rv-empty" colspan="10">측점 데이터를 입력하면 판정표가 표시됩니다.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="rv-caption">여유(+) / 부족(−) = <strong>제방 마루고 − (시뮬레이션 수위 + 기준 여유고)</strong>. 실제 여유고 = 마루고 − 시뮬레이션 수위. 좌·우안 제방 마루고는 각 측점 단면에서 저수로(최저점) 좌·우측의 최고 표고(평탄한 마루는 중심 위치)이고, 판정은 측점×좌우안 단위입니다. 기준 여유고는 <code>KDS 51 50 05:2018 하천제방</code> 표 4.1-1을 따르며, 파랑고·제내지 여건 등에 따른 완화/가중은 별도 검토가 필요합니다.</p>
+    </div>
+  </section>
+
+  <section class="hub-section" id="guide" aria-labelledby="guideTitle">
+    <div class="section-head">
+      <div>
+        <span class="kicker">INPUT FORMAT &amp; METHOD</span>
+        <h2 id="guideTitle">입력 형식·판정 기준·방법</h2>
+        <p class="section-desc">여러 측점의 횡단 좌표와 기준 수위를 한 번에 붙여넣으면 측선 사이를 보간해 하나의 3D 하도로 만듭니다. 아래 형식과 가정을 확인하세요.</p>
+      </div>
+    </div>
+
+    <div class="rv-card">
+      <h3 style="margin:0 0 4px;font-size:17px;letter-spacing:-.3px;color:var(--ink)">1) 측점 블록 형식 — 헤더 + X EL 좌표</h3>
+      <p class="rv-hint" style="margin-top:0">한 측점을 시작할 때 <code># STA 0+000 | WL=6.40</code> 헤더를 쓰고, 그 아래에 <code>X EL</code> 좌표를 한 줄에 하나씩 놓습니다. STA는 <code>0+000</code>(km+m) 또는 거리(m) 숫자, WL은 기준 홍수위(EL, m)입니다.</p>
+      <pre class="rv-pre"># STA 0+000 | WL=6.40
+-74.0 3.30
+-69.0 3.58
+-65.8 7.50
+...
+74.0 3.35
+
+# STA 0+100 | WL=6.45
+-74.0 3.30
+...
+74.0 3.35</pre>
+      <div class="rv-howto" style="margin-top:14px">
+        <div>
+          <h3 style="margin:0 0 4px;font-size:15px;letter-spacing:-.2px;color:var(--ink)">2) CSV 형식 — STA, X, EL, WL</h3>
+          <p class="rv-hint" style="margin-top:0">엑셀 표(탭·쉼표 구분)를 그대로 붙여넣습니다. 첫 줄 헤더(<code>STA, X, EL, WL</code>)는 선택이며, 열 순서는 헤더 이름을 자동으로 인식합니다.</p>
+          <pre class="rv-pre">STA, X, EL, WL
+0+000, -74.0, 3.30, 6.40
+0+000, -69.0, 3.58, 6.40
+0+000, -65.8, 7.50, 6.40
+...
+0+100, -74.0, 3.30, 6.45</pre>
+        </div>
+        <div>
+          <h3 style="margin:0 0 8px;font-size:15px;letter-spacing:-.2px;color:var(--ink)">3) 선형 모드</h3>
+          <ul class="rv-list" style="margin-top:0">
+            <li><strong>직선 하도</strong>: 측점 거리(STA)를 그대로 하류 방향(−Z) 축으로 사용합니다.</li>
+            <li><strong>자연 사행 곡선</strong>: 진폭·파장으로 사인 중심선을 만들고, 호장(arc-length)을 측점 거리에 맞춰 측점 간격이 실제 연장과 같아지도록 배치합니다. 진폭·파장을 비우면 연장의 7%·연장÷1.25가 자동 적용됩니다.</li>
+            <li><strong>중심선 E,N</strong>: 중심선 좌표를 <code>E N</code>(등간격 호장 배분) 또는 <code>STA E N</code>(측점 거리 기준)으로 입력합니다. X=E, −Z=N(북쪽이 화면 위)으로 매핑하고, DXF에는 입력 E,N 원좌표를 그대로 기록합니다.</li>
+          </ul>
+          <p class="rv-hint">사행 곡선·E,N의 횡단면 좌표 +x는 하류 방향을 바라볼 때 오른쪽(우안)입니다.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="rv-card" style="margin-top:14px">
+      <h3 style="margin:0 0 6px;font-size:17px;letter-spacing:-.3px;color:var(--ink)">KDS 51 50 05 하천제방 — 계획홍수량에 따른 여유고 (표 4.1-1)</h3>
+      <div class="rv-table-wrap" style="margin-top:10px">
+        <table class="rv-table" aria-label="KDS 51 50 05 계획홍수량에 따른 여유고">
+          <thead>
+            <tr>
+              <th scope="col" class="left">계획홍수량 (m³/s)</th>
+              <th scope="col">여유고 (m)</th>
+              <th scope="col" class="left">비고</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-min="0" data-max="200"><td class="left">200 미만 <span class="rv-kds-tag rv-now-tag" hidden>현재 Q</span></td><td>0.6 이상</td><td class="left">Q ≤ 50 m³/s이고 제방고 ≤ 1.0 m이면 0.3 m 이상 확보(4.1.3(6)②)</td></tr>
+            <tr data-min="200" data-max="500"><td class="left">200 이상 ~ 500 미만 <span class="rv-kds-tag rv-now-tag" hidden>현재 Q</span></td><td>0.8 이상</td><td class="left"></td></tr>
+            <tr data-min="500" data-max="2000"><td class="left">500 이상 ~ 2,000 미만 <span class="rv-kds-tag rv-now-tag" hidden>현재 Q</span></td><td>1.0 이상</td><td class="left">굴입하도에서 Q ≥ 500 m³/s이면 1.0 m 이상 확보(4.1.3(6)①)</td></tr>
+            <tr data-min="2000" data-max="5000"><td class="left">2,000 이상 ~ 5,000 미만 <span class="rv-kds-tag rv-now-tag" hidden>현재 Q</span></td><td>1.2 이상</td><td class="left"></td></tr>
+            <tr data-min="5000" data-max="10000"><td class="left">5,000 이상 ~ 10,000 미만 <span class="rv-kds-tag rv-now-tag" hidden>현재 Q</span></td><td>1.5 이상</td><td class="left"></td></tr>
+            <tr data-min="10000"><td class="left">10,000 이상 <span class="rv-kds-tag rv-now-tag" hidden>현재 Q</span></td><td>2.0 이상</td><td class="left"></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="rv-caption">출처: 국토교통부 국가건설기준센터(KCSC) 『KDS 51 50 05 : 2018 하천제방』 4.1.2·4.1.3 표 4.1-1. 2025.12.30. 개정된 하천설계기준(기후에너지환경부고시 제2025-74호) 별지에도 같은 여유고 표가 수록되어 있습니다. <a href="https://law.go.kr/LSW/admRulLsInfoP.do?admRulSeq=2100000270222" target="_blank" rel="noopener">국가법령정보센터 하천설계기준 ↗</a></p>
+    </div>
+
+    <div class="rv-card" style="margin-top:14px">
+      <h3 style="margin:0 0 10px;font-size:17px;letter-spacing:-.3px;color:var(--ink)">3D 모델·판정 계산 방법</h3>
+      <div class="rv-methods">
+        <div class="rv-method">
+          <h3>횡단면 리샘플링·3D 메쉬</h3>
+          <p>전체 측점의 X 범위를 공통 열(기본 121열)로 나누고, 각 측점 단면을 X 방향 선형 보간(범위 밖은 끝값 유지)합니다. 측점 사이는 측점 간격 12.5 m 목표(최대 12분할)로 행을 나누어 두 측점의 표고·수위·제방 마루를 선형 보간하고, 선형(중심선) 좌표계로 3D 정점을 만듭니다.</p>
+          <span class="rv-formula">EL(s, x) = (1 − t)·EL_i(x) + t·EL_i+1(x)</span>
+          <span class="rv-formula">WL(s) = (1 − t)·WL_i + t·WL_i+1,  시뮬 수위 = WL(s) + 오프셋</span>
+        </div>
+        <div class="rv-method">
+          <h3>제방 마루·여유고·월류 판정</h3>
+          <p>각 측점 단면에서 최저점(저수로)을 찾고, 그 좌측(X ≤ 저수로)·우측(X ≥ 저수로)의 최고 표고를 좌·우안 제방 마루고로 봅니다. 시뮬레이션 수위 + 기준 여유고와 비교해 적합(초록) / 여유고 부족(주황) / 월류(빨강)로 판정합니다.</p>
+          <span class="rv-formula">마루고 &lt; 시뮬 수위 → 월류 (월류심 = 시뮬 수위 − 마루고)</span>
+          <span class="rv-formula">마루고 &lt; 시뮬 수위 + 여유고 → 여유고 부족</span>
+          <span class="rv-formula">그 외 → 적합 (여유(+) = 마루고 − (시뮬 수위 + 여유고))</span>
+        </div>
+        <div class="rv-method">
+          <h3>컬러맵·수면·제방 리본</h3>
+          <p>지형은 표고 최저~최고 구간을 5단 색상 램프로 칠하고, 현재 시뮬레이션 수위보다 낮은 정점은 푸른색(유수부)으로 혼합합니다. 수면은 행별 시뮬레이션 수위의 반투명 메쉬이고, 제방 마루는 리본과 측점 마커로 표시하며 오프셋이 바뀔 때마다 즉시 다시 판정합니다.</p>
+          <span class="rv-formula">수직 과장 ve: Y = EL × ve (1× ~ 8×, 표시용)</span>
+        </div>
+        <div class="rv-method">
+          <h3>내보내기 (PNG · 3D DXF · OBJ)</h3>
+          <p>PNG는 현재 3D 화면입니다. DXF(R12 ASCII)는 평면 X,Y·표고 Z로 <code>TERRAIN_3D</code>·<code>WATER_3D</code>·<code>LEVEE_L_3D</code>·<code>LEVEE_R_3D</code> 3DFACE를 만들고 제방은 상태별 ACI 색상(3·30·1)을 기록합니다. OBJ는 Y가 표고(위)입니다. 두 파일 모두 현재 수위 오프셋이 반영된 실제 표고(수직 과장 1×) 기준입니다.</p>
+          <span class="rv-formula">DXF: X = 횡거리(or E), Y = 측점 거리(or N), Z = EL (m)</span>
+          <span class="rv-formula">OBJ: X = 횡거리, Y = EL(up), Z = 측점 방향(하류 = −Z)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="rv-card" style="margin-top:14px">
+      <h3 style="margin:0 0 6px;font-size:17px;letter-spacing:-.3px;color:var(--ink)">가정과 한계</h3>
+      <ul class="rv-list">
+        <li>이 뷰어는 <strong>측량 횡단면을 이어 만든 기하·수위 시각화 및 여유고 판정 도구</strong>입니다. 수리계산(등류수위·배수곡선)은 하지 않으며, 각 측점의 기준 수위 WL을 그대로 사용하고 오프셋만 더합니다. 수위 계산이 필요하면 <a href="/section-calc/">횡단면 수리계산기</a>를 함께 사용하세요.</li>
+        <li>측점 사이는 선형 보간입니다. 측점 간격이 넓거나 급격한 단면 변화(암거·교량·보 등)가 있는 구간은 실제 형상을 반영하지 못할 수 있습니다.</li>
+        <li>제방 마루고는 저수로 좌·우측의 최고 표고입니다. 측점 범위 끝의 자연 사면이 제방보다 높으면 그 지점이 마루로 판정되므로, 제방 마루가 포함되도록 횡단 범위를 잡아 주세요.</li>
+        <li>사행 곡선과 중심선 E,N 선형은 표시·시각화용 근사 선형이며, 인접 측선의 직각 방향(법선)을 기준으로 배치합니다. 급한 굽이는 법선이 교차할 수 있습니다.</li>
+        <li>여유고는 <code>KDS 51 50 05</code> 표 4.1-1의 일반하도 최저치입니다. 하천·제방의 중요도, 제내지 상황, 파랑고, 굴입하도·소규모 하천 예외(4.1.3)는 별도로 검토하세요.</li>
+        <li>표시 결과는 입력 단면과 위 가정에 따른 <strong>검토용 값</strong>이며, 인허가·설계 성과의 검증을 대신하지 않습니다.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="doc-footer">
+  <strong>River Studio</strong>
+  <p>수자원·토목 설계 실무자를 위한 브라우저 기반 실무 툴킷</p>
+  <nav class="site-nav" aria-label="사이트 메뉴">
+    <a href="/">River Studio</a>
+    <a href="/ortho/">정사영상 배치</a>
+    <a href="/flood-calc/">홍수량 산정</a>
+    <a href="/cn-calc/">CN 자동 산정</a>
+    <a href="/section-calc/">횡단면 수리계산</a>
+    <a href="/river-3d/" aria-current="page">3D 하천 뷰어</a>
+    <a href="/guides/">실무 가이드</a>
+  </nav>
+  <nav class="footer-links" aria-label="사이트 안내">
+    <a href="/about.html">서비스 소개</a>
+    <a href="/help.html">문제 해결</a>
+    <a href="/contact.html">문의</a>
+    <a href="/privacy.html">개인정보처리방침</a>
+    <a href="/terms.html">이용 안내 및 한계</a>
+  </nav>
+  <p>본 사이트는 국토지리정보원·국토정보플랫폼·환경부·Autodesk의 공식 서비스가 아닌 비공식 독립 도구입니다. 문의: <a href="mailto:penncom3@naver.com">penncom3@naver.com</a></p>
+</footer>
+
+<script src="./engine.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var E = window.River3DEngine;
+  if (!E) { return; }
+  var $ = function (id) { return document.getElementById(id); };
+
+  var THREE_URLS = [
+    'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js',
+    'https://unpkg.com/three@0.147.0/build/three.min.js'
+  ];
+  var ORBIT_URLS = [
+    'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js',
+    'https://unpkg.com/three@0.147.0/examples/js/controls/OrbitControls.js'
+  ];
+
+  var MODE_LABEL = { straight: '직선 하도', meander: '자연 사행 곡선', en: '중심선 E,N' };
+  var STATUS_LABEL = E.STATUS_LABEL;
+  var STATUS_COLOR = E.STATUS_COLOR;
+
+  var state = {
+    ve: 2, offset: 0, wire: false, terrainOpacity: 0.94, waterOpacity: 0.62,
+    animating: false, animStart: 0,
+    mode: 'meander', q: '', fb: '1.0', amp: '', wave: '', en: ''
+  };
+  var ANIM_DURATION = 6000;
+  var project = null;
+  var freeboardInfo = null;
+  var model = null;
+
+  // Three.js
+  var THREE = null, OrbitControls = null;
+  var viewerReady = false, viewerState = 'loading';
+  var renderer = null, scene = null, camera = null, controls = null, rootGroup = null;
+  var terrainMesh = null, terrainMat = null, waterMesh = null, waterMat = null;
+  var wireObj = null;
+  var leveeMeshes = { left: null, right: null };
+  var waterPosAttr = null, terrainColorAttr = null, leveeColorAttrs = { left: null, right: null };
+  var markersArr = [];
+  var labelSprites = [];
+  var lastPreset = 'overview';
+  var selIdx = 0;
+  var raycaster = null;
+  var shorelineObj = null, shorelineGeo = null, shorelinePos = null, shorelineMat = null;
+  var flowPoints = null, flowPosAttr = null, flowParticles = [];
+  var selLineObj = null;
+  var dotTexture = null;
+  var lastFrameTime = 0;
+
+  /* ------------------------------------------------------------ formatting */
+
+  function nf(v, d) {
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    var s = Math.abs(Number(v)).toFixed(d);
+    var parts = s.split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (Number(v) < 0 && Number(s) !== 0 ? '-' : '') + parts.join('.');
+  }
+  function signed(v, d) {
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    var s = Math.abs(Number(v)).toFixed(d);
+    return (v >= 0 ? '+' : '-') + s;
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function stamp() {
+    var d = new Date();
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  }
+
+  /* -------------------------------------------------------------- read state */
+
+  function readControls() {
+    state.mode = $('modeSelect').value;
+    state.q = $('qInput').value.trim();
+    state.fb = $('fbInput').value.trim();
+    state.amp = $('ampInput').value.trim();
+    state.wave = $('waveInput').value.trim();
+    state.en = $('enInput').value.trim();
+  }
+
+  function updateFreeboardField() {
+    var q = $('qInput').value.trim();
+    var qn = Number(q);
+    if (q !== '' && isFinite(qn) && qn > 0) {
+      var f = E.freeboardForQ(qn);
+      if (f) {
+        $('fbInput').value = f.value.toFixed(1);
+        $('fbInput').readOnly = true;
+        $('fbNote').innerHTML = 'KDS 51 50 05 표 4.1-1 자동 적용 · <strong>Q = ' + nf(qn, 0) + ' m³/s</strong> (' + esc(f.band) + ') → 여유고 <strong>' + f.value.toFixed(1) + ' m 이상</strong>';
+        return;
+      }
+    }
+    $('fbInput').readOnly = false;
+    if (q !== '' && (!isFinite(qn) || qn <= 0)) {
+      $('fbNote').textContent = '계획홍수량 Q는 0보다 큰 숫자여야 합니다. Q를 비우면 아래 여유고(m)를 직접 사용합니다.';
+    } else {
+      $('fbNote').textContent = '직접 입력 여유고를 사용합니다. 계획홍수량 Q(m³/s)를 입력하면 KDS 51 50 05 표 4.1-1이 자동 적용됩니다.';
+    }
+  }
+
+  function updateModeFields() {
+    var mode = $('modeSelect').value;
+    var showM = mode === 'meander';
+    $('meanderFields').hidden = !showM;
+    $('waveFields').hidden = !showM;
+    $('enFields').hidden = mode !== 'en';
+  }
+
+  /* -------------------------------------------------------------- refresh all */
+
+  var textTimer = null;
+  function scheduleRefresh() {
+    if (textTimer) clearTimeout(textTimer);
+    textTimer = setTimeout(function () { textTimer = null; refresh(); }, 220);
+  }
+
+  function refresh() {
+    readControls();
+
+    var errs = [];
+    var qRaw = state.q;
+    if (qRaw !== '' && (!isFinite(Number(qRaw)) || Number(qRaw) <= 0)) {
+      freeboardInfo = { ok: false, error: '계획홍수량 Q는 0보다 큰 숫자여야 합니다.' };
+    } else {
+      freeboardInfo = E.resolveFreeboard({ q: qRaw, freeboard: $('fbInput').value });
+    }
+    if (!freeboardInfo.ok) errs.push(freeboardInfo.error);
+
+    project = E.parseInput($('dataInput').value);
+    errs = errs.concat(project.errors || []);
+
+    renderStatus(project);
+    renderMessages(errs, project.warnings || []);
+    markCurrentQ(project);
+
+    if (errs.length || !project.ok || !freeboardInfo.ok) {
+      clearModel();
+      renderJudgeEmpty('입력 오류를 수정하면 측점별 판정표가 표시됩니다.');
+      renderSummaryEmpty();
+      $('hud').innerHTML = '';
+      $('modeBadge').textContent = '입력 대기';
+      $('judgeMeta').textContent = '—';
+      $('rangeNote').textContent = '—';
+      setExportEnabled(false);
+      return;
+    }
+
+    var opts = {
+      mode: state.mode,
+      amplitude: state.amp,
+      wavelength: state.wave,
+      enText: state.en,
+      ve: state.ve,
+      offset: state.offset,
+      freeboard: freeboardInfo.value,
+      colCount: 161,
+      stepTarget: 10
+    };
+    model = E.buildModel(project, opts);
+    if (!model.ok) {
+      renderMessages(model.errors || ['3D 모델을 만들 수 없습니다.'], []);
+      clearModel();
+      renderJudgeEmpty('3D 모델 생성 오류: ' + esc((model.errors || []).join(' ')));
+      setExportEnabled(false);
+      return;
+    }
+    setExportEnabled(true);
+    if (selIdx >= model.stations.length) selIdx = 0;
+    updateAllFromModel(true);
+  }
+
+  function clearModel() {
+    model = null;
+    if (viewerReady) clearScene();
+  }
+
+  function updateAllFromModel(rebuildScene) {
+    if (!model) return;
+    if (selIdx >= model.stations.length) selIdx = 0;
+    renderJudgeMeta();
+    renderJudgements();
+    renderStationChips();
+    renderMini();
+    renderSummary();
+    updateHud();
+    updateModeBadge();
+    updateRangeNote();
+    if (viewerReady && rebuildScene) {
+      buildScene(model);
+    } else if (viewerReady) {
+      updateSelection3D();
+    }
+  }
+
+  /* ------------------------------------------------------------------- status */
+
+  function renderStatus(p) {
+    var el = $('parseStatus');
+    if (!p.ok) {
+      el.className = 'rv-parse is-error';
+      el.textContent = '✗ 입력 오류 ' + p.errors.length + '건 — 아래 오류 목록을 확인하세요.';
+      return;
+    }
+    var m = p.meta;
+    el.className = 'rv-parse is-ok';
+    el.textContent = '✓ ' + m.count + '개 측점 · 총 연장 ' + nf(m.length, 0) + ' m · 측점당 ' + m.pointsMin + '~' + m.pointsMax +
+      '점 · X ' + nf(m.xMin, 1) + '~' + nf(m.xMax, 1) + ' m · 기준 수위 ' + m.wlMin.toFixed(2) + '~' + m.wlMax.toFixed(2) + ' m';
+  }
+
+  function renderMessages(errors, warnings) {
+    var errEl = $('errorList');
+    if (errors && errors.length) {
+      errEl.innerHTML = errors.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('');
+      errEl.hidden = false;
+    } else {
+      errEl.innerHTML = '';
+      errEl.hidden = true;
+    }
+    var warnEl = $('warningList');
+    if (warnings && warnings.length) {
+      warnEl.innerHTML = warnings.slice(0, 8).map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') +
+        (warnings.length > 8 ? '<li>… 외 ' + (warnings.length - 8) + '건</li>' : '');
+      warnEl.hidden = false;
+    } else {
+      warnEl.innerHTML = '';
+      warnEl.hidden = true;
+    }
+  }
+
+  function markCurrentQ(p) {
+    var rows = document.querySelectorAll('.rv-now-tag');
+    for (var i = 0; i < rows.length; i++) rows[i].hidden = true;
+    var q = Number(state.q);
+    if (!state.q || !isFinite(q) || q <= 0) return;
+    var trs = document.querySelectorAll('#guide table tbody tr[data-min]');
+    for (var k = 0; k < trs.length; k++) {
+      var lo = Number(trs[k].getAttribute('data-min'));
+      var hiAttr = trs[k].getAttribute('data-max');
+      var hi = hiAttr ? Number(hiAttr) : Infinity;
+      if (q >= lo && q < hi) {
+        var tag = trs[k].querySelector('.rv-now-tag');
+        if (tag) tag.hidden = false;
+        break;
+      }
+    }
+  }
+
+  /* -------------------------------------------------------------- judgement */
+
+  function renderJudgeEmpty(msg) {
+    $('judgeBody').innerHTML = '<tr><td class="rv-empty" colspan="10">' + esc(msg) + '</td></tr>';
+  }
+
+  function renderJudgementMeta() {
+    var meta;
+    if (freeboardInfo && freeboardInfo.source === 'kds') {
+      meta = '기준 여유고 ' + freeboardInfo.value.toFixed(1) + ' m · KDS 51 50 05 표 4.1-1 (Q ' + nf(freeboardInfo.q, 0) + ' m³/s)';
+    } else if (freeboardInfo && freeboardInfo.ok) {
+      meta = '기준 여유고 ' + Number(freeboardInfo.value).toFixed(2) + ' m · 직접 입력';
+    } else {
+      meta = '—';
+    }
+    $('judgeMeta').textContent = meta;
+  }
+
+  function badgeHtml(sd) {
+    var label = STATUS_LABEL[sd.status];
+    if (sd.status === 'over') label = '월류 ' + sd.overDepth.toFixed(2) + ' m';
+    var title = '실제 여유고 ' + (sd.freeboardActual >= 0 ? '+' : '') + sd.freeboardActual.toFixed(2) + ' m (마루고 − 시뮬 수위)';
+    return '<span class="rv-badge ' + sd.status + '" title="' + title + '">' + label + '</span>';
+  }
+
+  function renderJudgements() {
+    if (!model) return;
+    var rows = [];
+    for (var i = 0; i < model.judgements.length; i++) {
+      var j = model.judgements[i];
+      var cls = [];
+      if (j.left.status === 'over' || j.right.status === 'over') cls.push('is-over');
+      else if (j.left.status === 'warn' || j.right.status === 'warn') cls.push('is-warn');
+      if (i === selIdx) cls.push('is-selected');
+      rows.push('<tr data-station="' + i + '"' + (cls.length ? ' class="' + cls.join(' ') + '"' : '') + '>' +
+        '<td class="left"><strong>' + esc(j.label) + '</strong></td>' +
+        '<td>' + nf(j.chainage, 0) + '</td>' +
+        '<td>' + j.wl.toFixed(2) + '</td>' +
+        '<td><strong>' + j.simWL.toFixed(2) + '</strong></td>' +
+        '<td class="rv-side-start">' + j.left.crestEl.toFixed(2) + '</td>' +
+        '<td class="cell-' + j.left.status + '">' + signed(j.left.margin, 2) + '</td>' +
+        '<td>' + badgeHtml(j.left) + '</td>' +
+        '<td class="rv-side-start">' + j.right.crestEl.toFixed(2) + '</td>' +
+        '<td class="cell-' + j.right.status + '">' + signed(j.right.margin, 2) + '</td>' +
+        '<td>' + badgeHtml(j.right) + '</td>' +
+        '</tr>');
+    }
+    $('judgeBody').innerHTML = rows.join('');
+  }
+
+  function renderSummaryEmpty() {
+    $('summaryBadges').innerHTML = '';
+  }
+
+  function renderSummary() {
+    if (!model || !model.summary) { renderSummaryEmpty(); return; }
+    var s = model.summary;
+    var extra = '';
+    if (s.over > 0) extra = '<span class="rv-badge over">최대 월류심 ' + s.maxOverDepth.toFixed(2) + ' m</span>';
+    $('summaryBadges').innerHTML =
+      '<span class="rv-badge ok">적합 ' + s.ok + '</span>' +
+      '<span class="rv-badge warn">여유고 부족 ' + s.warn + '</span>' +
+      '<span class="rv-badge over">월류 ' + s.over + '</span>' +
+      '<span class="rv-badge neutral">측점×좌우안 ' + s.total + '면</span>' + extra;
+  }
+
+  function updateHud() {
+    if (!model) return;
+    var j = model.judgements;
+    var simMin = Infinity, simMax = -Infinity;
+    for (var i = 0; i < j.length; i++) {
+      if (j[i].simWL < simMin) simMin = j[i].simWL;
+      if (j[i].simWL > simMax) simMax = j[i].simWL;
+    }
+    var lines = [];
+    lines.push('<b>수위 오프셋 ' + signed(state.offset, 2) + ' m · 시뮬레이션 수위 ' + simMin.toFixed(2) + ' ~ ' + simMax.toFixed(2) + ' m</b>');
+    lines.push('<span>기준 WL ' + model.wlMin.toFixed(2) + ' ~ ' + model.wlMax.toFixed(2) + ' m · 기준 여유고 ' + model.freeboard.toFixed(2) + ' m</span>');
+    var info = model.alignmentInfo || {};
+    var modeTxt = MODE_LABEL[model.mode] || model.mode;
+    if (model.mode === 'meander') modeTxt += ' (A=' + nf(info.amplitude, 1) + ' m, L=' + nf(info.wavelength, 1) + ' m)';
+    if (model.mode === 'en') modeTxt += ' (' + info.points + '점' + (info.hasChainage ? ', STA 기준' : ', 호장 등분') + ')';
+    lines.push('<span>' + model.stations.length + '개 측점 · 연장 ' + nf(project.meta.length, 0) + ' m · ' + esc(modeTxt) + ' · 수직 과장 ' + model.ve.toFixed(1) + '×</span>');
+    $('hud').innerHTML = lines.join('');
+  }
+
+  function updateModeBadge() {
+    if (!model) return;
+    $('modeBadge').textContent = (MODE_LABEL[model.mode] || model.mode) + ' · ' + model.stations.length + '측점 · 수직 과장 ' + model.ve.toFixed(1) + '×';
+  }
+
+  function updateRangeNote() {
+    if (!model) return;
+    var note = '기준 수위 ' + model.wlMin.toFixed(2) + ' ~ ' + model.wlMax.toFixed(2) + ' m + 오프셋 ' + signed(state.offset, 2) + ' m → 시뮬레이션 수위는 측점별 기준 수위에 오프셋을 더한 값입니다.';
+    $('rangeNote').textContent = note;
+  }
+
+  function setExportEnabled(on) {
+    $('pngBtn').disabled = !on;
+    $('dxfBtn').disabled = !on;
+    $('objBtn').disabled = !on;
+  }
+
+  /* ------------------------------------------------------------------ offset */
+
+  var lastDomUpdate = 0;
+  function syncDomFromModel() {
+    if (!model) return;
+    renderJudgements();
+    renderMini();
+    renderSummary();
+    updateHud();
+    updateRangeNote();
+  }
+
+  function setOffset(v, fromSlider) {
+    v = Math.max(-2, Math.min(3, Math.round(v * 100) / 100));
+    state.offset = v;
+    if (!fromSlider) $('offsetSlider').value = String(v);
+    $('offsetValue').textContent = signed(v, 2) + ' m';
+    if (model) {
+      E.applyOffset(model, v, freeboardInfo.value);
+      syncSceneOffset();
+      // 3D 색·리본은 매 프레임, 표·미니뷰 DOM은 애니메이션 중 약 9fps로 갱신
+      var now = (window.performance && performance.now) ? performance.now() : Date.now();
+      if (!state.animating || now - lastDomUpdate > 110) {
+        lastDomUpdate = now;
+        syncDomFromModel();
+      }
+    }
+  }
+
+  function startStopAnimation() {
+    if (state.animating) { stopAnimation(); return; }
+    if (!model) return;
+    state.animating = true;
+    state.animStart = (window.performance && performance.now) ? performance.now() : Date.now();
+    $('animBtn').textContent = '⏸ 애니메이션 정지';
+    $('animBtn').classList.add('is-playing');
+    setOffset(-2.0);
+  }
+  function stopAnimation() {
+    var was = state.animating;
+    state.animating = false;
+    $('animBtn').textContent = '▶ 홍수위 상승 애니메이션';
+    $('animBtn').classList.remove('is-playing');
+    if (was) syncDomFromModel();
+  }
+  function tickAnimation(now) {
+    if (!state.animating)
+      return;
+    var t = (now - state.animStart) / ANIM_DURATION;
+    if (t >= 1) {
+      setOffset(3.0);
+      stopAnimation();
+      return;
+    }
+    setOffset(-2.0 + 5.0 * t);
+  }
+
+  /* ----------------------------------------------------------------- exports */
+
+  function setExportStatus(msg) { $('exportStatus').textContent = msg; }
+
+  function downloadBlob(name, blob) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  }
+
+  function exportBuildOptions() {
+    return {
+      mode: state.mode,
+      amplitude: state.amp,
+      wavelength: state.wave,
+      enText: state.en,
+      ve: 1,
+      offset: state.offset,
+      freeboard: freeboardInfo.value,
+      colCount: 121,
+      stepTarget: 12.5
+    };
+  }
+
+  function exportPNG() {
+    if (!viewerReady || !model) {
+      setExportStatus('WebGL 뷰포트가 준비되지 않아 PNG로 저장할 수 없습니다.');
+      return;
+    }
+    try {
+      renderer.render(scene, camera);
+      var url = renderer.domElement.toDataURL('image/png');
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'river-3d_' + stamp() + '.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setExportStatus('PNG 캡처를 저장했습니다 — ' + renderer.domElement.width + '×' + renderer.domElement.height + ' px · 현재 3D 화면 그대로');
+    } catch (e) {
+      setExportStatus('PNG 저장 중 오류가 발생했습니다: ' + e.message);
+    }
+  }
+
+  function buildExportModel() {
+    if (!model || !project) return null;
+    var ex = E.buildModel(project, exportBuildOptions());
+    if (!ex.ok) {
+      setExportStatus('내보내기 모델 생성 오류: ' + (ex.errors || []).join(' '));
+      return null;
+    }
+    return ex;
+  }
+
+  function exportDXF() {
+    var ex = buildExportModel();
+    if (!ex) return;
+    var text = E.buildDXF(ex);
+    downloadBlob('river-3d_' + stamp() + '.dxf', new Blob([text], { type: 'application/dxf' }));
+    var faces = (ex.nRows - 1) * (ex.nCols - 1);
+    setExportStatus('AutoCAD 3D DXF를 내려받았습니다 · 3DFACE 지형 ' + nf(faces, 0) + '면 + 수면 메쉬 + 제방 리본(L/R) + 측점 라벨 · R12 ASCII · 실제 표고(수직 과장 1×) · 오프셋 ' + signed(state.offset, 2) + ' m 반영');
+  }
+
+  function exportOBJ() {
+    var ex = buildExportModel();
+    if (!ex) return;
+    var text = E.buildOBJ(ex);
+    downloadBlob('river-3d_' + stamp() + '.obj', new Blob([text], { type: 'text/plain' }));
+    setExportStatus('OBJ 메쉬를 내려받았습니다 · 그룹 terrain / water_level / levee_left / levee_right · Y = 표고(up), 1단위 1 m · 실제 표고(수직 과장 1×) · 오프셋 ' + signed(state.offset, 2) + ' m 반영');
+  }
+
+  /* -------------------------------------------------- station select & 2D mini */
+
+  function selectStation(idx) {
+    if (!model) return;
+    idx = Math.max(0, Math.min(model.stations.length - 1, idx));
+    selIdx = idx;
+    renderStationChips();
+    renderMini();
+    highlightTableRow();
+    if (viewerReady) updateSelection3D();
+  }
+
+  function highlightTableRow() {
+    var trs = document.querySelectorAll('#judgeBody tr[data-station]');
+    for (var i = 0; i < trs.length; i++) {
+      trs[i].classList.toggle('is-selected', Number(trs[i].getAttribute('data-station')) === selIdx);
+    }
+  }
+
+  function renderStationChips() {
+    var wrap = $('stationChips');
+    if (!model) { wrap.innerHTML = ''; return; }
+    var html = '';
+    for (var i = 0; i < model.stations.length; i++) {
+      var j = model.judgements[i];
+      var worst = (j.left.status === 'over' || j.right.status === 'over') ? 'over' :
+        ((j.left.status === 'warn' || j.right.status === 'warn') ? 'warn' : 'ok');
+      html += '<button type="button" class="rv-st-chip' + (i === selIdx ? ' is-active' : '') + '" data-station="' + i + '" title="' + esc(STATUS_LABEL[worst]) + '">' +
+        '<span class="rv-dot ' + worst + '" style="width:7px;height:7px;margin-right:5px"></span>' + esc(j.label) + '</button>';
+    }
+    wrap.innerHTML = html;
+  }
+
+  function niceStep(span, targetCount) {
+    var raw = Math.abs(span) / Math.max(targetCount, 1);
+    if (!isFinite(raw) || raw <= 0) return 1;
+    var mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+    var norm = raw / mag;
+    var step;
+    if (norm < 1.5) step = 1; else if (norm < 3) step = 2; else if (norm < 7) step = 5; else step = 10;
+    return step * mag;
+  }
+
+  function renderMini() {
+    var svg = $('miniSvg');
+    if (!model) {
+      svg.innerHTML = '<text x="450" y="130" text-anchor="middle" class="mn-tick">측점 데이터를 입력하면 선택 측점의 2D 단면이 표시됩니다.</text>';
+      return;
+    }
+    var st = model.stations[selIdx];
+    var j = model.judgements[selIdx];
+    var pts = st.points;
+    var n = pts.length;
+    var W = 900, H = 252;
+    var mL = 54, mR = 20, mT = 30, mB = 30;
+    var xMin = pts[0].x, xMax = pts[n - 1].x;
+    var simWL = j.simWL;
+    var reqEl = simWL + model.freeboard;
+    var elMin = st.elMin;
+    var elMax = Math.max(st.elMax, reqEl);
+    if (elMax - elMin < 1) elMax = elMin + 1;
+    var pad = (elMax - elMin) * 0.10;
+    var yLo = elMin - pad * 0.55, yHi = elMax + pad;
+    function X(x) { return mL + (x - xMin) / (xMax - xMin) * (W - mL - mR); }
+    function Y(el) { return mT + (yHi - el) / (yHi - yLo) * (H - mT - mB); }
+    function f1(v) { return v.toFixed(1); }
+    var out = [];
+    // grid & ticks
+    var eStep = niceStep(yHi - yLo, 4);
+    for (var e = Math.ceil(yLo / eStep) * eStep; e <= yHi + 1e-9; e += eStep) {
+      out.push('<line class="mn-grid" x1="' + mL + '" x2="' + (W - mR) + '" y1="' + f1(Y(e)) + '" y2="' + f1(Y(e)) + '"></line>');
+      out.push('<text class="mn-tick" x="' + (mL - 6) + '" y="' + f1(Y(e) + 4) + '" text-anchor="end">' + e.toFixed(eStep < 1 ? 1 : 0) + '</text>');
+    }
+    var xStep = niceStep(xMax - xMin, 6);
+    for (var xv = Math.ceil(xMin / xStep) * xStep; xv <= xMax + 1e-9; xv += xStep) {
+      out.push('<line class="mn-grid" x1="' + f1(X(xv)) + '" x2="' + f1(X(xv)) + '" y1="' + mT + '" y2="' + (H - mB) + '"></line>');
+      out.push('<text class="mn-tick" x="' + f1(X(xv)) + '" y="' + (H - 10) + '" text-anchor="middle">' + xv.toFixed(0) + ' m</text>');
+    }
+    // ground fill + line
+    var groundPts = pts.map(function (p) { return f1(X(p.x)) + ' ' + f1(Y(p.el)); }).join(' L ');
+    out.push('<path class="mn-ground-fill" d="M ' + groundPts + ' L ' + f1(X(xMax)) + ' ' + (H - mB) + ' L ' + f1(X(xMin)) + ' ' + (H - mB) + ' Z"></path>');
+    // wet runs (simWL)
+    var runs = [];
+    var cur = null;
+    for (var k = 0; k < n - 1; k++) {
+      var a = pts[k], b = pts[k + 1];
+      var aW = a.el <= simWL, bW = b.el <= simWL;
+      if (!aW && bW) {
+        var t0 = (a.el - simWL) / (a.el - b.el);
+        cur = [[a.x + (b.x - a.x) * t0, simWL], [b.x, b.el]];
+      } else if (aW && bW) {
+        if (!cur) cur = [[a.x, a.el]];
+        cur.push([b.x, b.el]);
+      } else if (aW && !bW) {
+        if (!cur) cur = [[a.x, a.el]];
+        var t1 = (a.el - simWL) / (a.el - b.el);
+        cur.push([a.x + (b.x - a.x) * t1, simWL]);
+        runs.push(cur); cur = null;
+      }
+    }
+    if (cur) runs.push(cur);
+    runs.forEach(function (run) {
+      var poly = [[run[0][0], simWL]].concat(run).concat([[run[run.length - 1][0], simWL]]);
+      var d = 'M ' + poly.map(function (p) { return f1(X(p[0])) + ' ' + f1(Y(p[1])); }).join(' L ') + ' Z';
+      out.push('<path class="mn-water-fill" d="' + d + '"></path>');
+      out.push('<line class="mn-water-line" x1="' + f1(X(run[0][0])) + '" x2="' + f1(X(run[run.length - 1][0])) + '" y1="' + f1(Y(simWL)) + '" y2="' + f1(Y(simWL)) + '"></line>');
+    });
+    // required crest line
+    out.push('<line class="mn-req-line" x1="' + mL + '" x2="' + (W - mR) + '" y1="' + f1(Y(reqEl)) + '" y2="' + f1(Y(reqEl)) + '"></line>');
+    // ground line on top
+    out.push('<path class="mn-ground" d="M ' + groundPts + '"></path>');
+    // crest markers & deficit dims
+    var sides = [
+      { key: 'left', sd: j.left, x: st.left.x, el: st.left.el, anchor: 'start', dx: 8 },
+      { key: 'right', sd: j.right, x: st.right.x, el: st.right.el, anchor: 'end', dx: -8 }
+    ];
+    for (var s = 0; s < 2; s++) {
+      var sd = sides[s];
+      out.push('<circle class="mn-crest ' + sd.sd.status + '" cx="' + f1(X(sd.x)) + '" cy="' + f1(Y(sd.el)) + '" r="5"></circle>');
+      var label = (sd.key === 'left' ? '좌안 ' : '우안 ') + sd.sd.crestEl.toFixed(2) + ' m (' +
+        (sd.sd.status === 'over' ? '월류 ' + sd.sd.overDepth.toFixed(2) + ' m' : STATUS_LABEL[sd.sd.status] + ' ' + signed(sd.sd.margin, 2)) + ')';
+      var lx = Math.max(mL + 2, Math.min(W - mR - 2, X(sd.x) + sd.dx));
+      var ly = Math.max(mT + 12, Y(sd.el) - 9);
+      out.push('<text class="mn-label crest-' + sd.sd.status + '" x="' + f1(lx) + '" y="' + f1(ly) + '" text-anchor="' + sd.anchor + '">' + esc(label) + '</text>');
+      if (sd.sd.margin < 0) {
+        out.push('<line class="mn-dim" x1="' + f1(X(sd.x)) + '" x2="' + f1(X(sd.x)) + '" y1="' + f1(Y(sd.el)) + '" y2="' + f1(Y(Math.max(reqEl, simWL))) + '"></line>');
+      }
+    }
+    // WL & required labels
+    out.push('<text class="mn-label water" x="' + (mL + 4) + '" y="' + f1(Y(simWL) - 6) + '">시뮬 수위 EL ' + simWL.toFixed(2) + ' m</text>');
+    out.push('<text class="mn-label req" x="' + (W - mR - 4) + '" y="' + f1(Y(reqEl) - 6) + '" text-anchor="end">필요 마루 EL ' + reqEl.toFixed(2) + ' m</text>');
+    out.push('<text class="mn-title" x="' + mL + '" y="18">STA ' + esc(j.label) + '  ·  기준 WL ' + j.wl.toFixed(2) + ' m  ·  시뮬 수위 ' + j.simWL.toFixed(2) + ' m  ·  기준 여유고 ' + model.freeboard.toFixed(2) + ' m  ·  수위 오프셋 ' + signed(state.offset, 2) + ' m</text>');
+    svg.innerHTML = out.join('');
+  }
+
+  /* ------------------------------------------------------------ Three.js load */
+
+  function loadScriptSeq(urls, readyFn) {
+    return new Promise(function (resolve, reject) {
+      if (readyFn()) { resolve(); return; }
+      var i = 0;
+      function next() {
+        if (readyFn()) { resolve(); return; }
+        if (i >= urls.length) { reject(new Error('스크립트를 불러오지 못했습니다.')); return; }
+        var s = document.createElement('script');
+        s.src = urls[i++];
+        s.async = true;
+        s.onload = function () { if (readyFn()) resolve(); else next(); };
+        s.onerror = function () { next(); };
+        document.head.appendChild(s);
+      }
+      next();
+    });
+  }
+
+  function webglAvailable() {
+    try {
+      var c = document.createElement('canvas');
+      return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
+    } catch (e) { return false; }
+  }
+
+  function showFallback(msg) {
+    viewerState = 'failed';
+    $('glFallback').hidden = false;
+    if (msg) $('glFallbackMsg').textContent = msg;
+    $('glCanvas').style.display = 'none';
+  }
+
+  function startThree() {
+    if (!webglAvailable()) {
+      showFallback('이 브라우저 또는 기기에서 WebGL을 사용할 수 없습니다. 하단 측점별 판정표와 DXF·OBJ 내보내기는 그대로 사용할 수 있습니다.');
+      return;
+    }
+    loadScriptSeq(THREE_URLS, function () { return !!(window.THREE && window.THREE.Scene); })
+      .then(function () {
+        THREE = window.THREE;
+        return loadScriptSeq(ORBIT_URLS, function () { return !!(window.THREE && window.THREE.OrbitControls); });
+      })
+      .then(function () {
+        OrbitControls = window.THREE.OrbitControls;
+        initViewer();
+      })
+      .catch(function () {
+        showFallback('Three.js 라이브러리를 CDN(jsDelivr·unpkg)에서 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 새로고침하세요. 하단 판정표와 DXF·OBJ 내보내기는 그대로 사용할 수 있습니다.');
+      });
+  }
+
+  function initViewer() {
+    var canvas = $('glCanvas');
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    } catch (e) {
+      showFallback('WebGL 렌더러를 초기화하지 못했습니다. 하단 판정표와 DXF·OBJ 내보내기는 그대로 사용할 수 있습니다.');
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(42, 1, 1, 5000);
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.screenSpacePanning = false;
+    raycaster = new THREE.Raycaster();
+
+    // 3점 조명: 하늘·지면 헤미스피어 + 키(좌상 전방) + 필(우측) + 림(후방)
+    var hemi = new THREE.HemisphereLight(0xf2fbff, 0x4c5a52, 1.0);
+    scene.add(hemi);
+    var keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+    keyLight.position.set(0.55, 1.0, 0.65);
+    scene.add(keyLight);
+    var fillLight = new THREE.DirectionalLight(0xdbeaff, 0.42);
+    fillLight.position.set(-0.75, 0.5, 0.35);
+    scene.add(fillLight);
+    var rimLight = new THREE.DirectionalLight(0xfff1de, 0.30);
+    rimLight.position.set(0.15, 0.55, -0.9);
+    scene.add(rimLight);
+
+    rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    // 클릭으로 가장 가까운 측점 선택 (드래그와 구분)
+    var downX = 0, downY = 0, downT = 0;
+    canvas.addEventListener('pointerdown', function (e) { downX = e.clientX; downY = e.clientY; downT = Date.now(); });
+    canvas.addEventListener('pointerup', function (e) {
+      var dx = e.clientX - downX, dy = e.clientY - downY;
+      if (dx * dx + dy * dy > 36 || Date.now() - downT > 650) return;
+      pickStationAt(e.clientX, e.clientY);
+    });
+
+    viewerReady = true;
+    viewerState = 'ready';
+    $('glFallback').hidden = true;
+    resizeViewport();
+    if (window.ResizeObserver) {
+      try { new ResizeObserver(resizeViewport).observe($('viewportWrap')); } catch (e) { /* noop */ }
+    }
+    window.addEventListener('resize', resizeViewport);
+
+    if (model) buildScene(model);
+    renderLoop();
+
+    // default camera even if no model
+    if (!model) {
+      camera.position.set(80, 80, 120);
+      camera.lookAt(0, 0, 0);
+    }
+  }
+
+  function resizeViewport() {
+    if (!renderer) return;
+    var wrap = $('viewportWrap');
+    var w = wrap.clientWidth;
+    var h = wrap.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
+  function renderLoop() {
+    if (!renderer) return;
+    requestAnimationFrame(renderLoop);
+    var now = performance.now();
+    var dt = lastFrameTime ? Math.min(0.05, (now - lastFrameTime) / 1000) : 0.016;
+    lastFrameTime = now;
+    if (state.animating) tickAnimation(now);
+    updateWaterRipple(now);
+    updateFlow(dt);
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  function updateWaterRipple(now) {
+    if (!waterPosAttr || !model) return;
+    var m = model, rows = m.rows, xs = m.xs, nRows = m.nRows, nCols = m.nCols;
+    var arr = waterPosAttr.array;
+    var t = now / 1000;
+    var amp = 0.04 * (0.6 + 0.4 * m.ve) * Math.max(0.6, Math.min(1.6, m.bounds.radius / 280));
+    var ve = m.ve, off = state.offset;
+    for (var r = 0; r < nRows; r++) {
+      var baseY = (rows[r].wl + off) * ve + 0.05;
+      var s = rows[r].s;
+      var base = r * nCols;
+      for (var c = 0; c < nCols; c++) {
+        var x = xs[c];
+        var wave = Math.sin((s + x * 0.35) * 0.34 + t * 1.9) * 0.62 + Math.sin((s * 0.6 - x * 0.5) * 0.55 - t * 1.3) * 0.38;
+        arr[3 * (base + c) + 1] = baseY + wave * amp;
+      }
+    }
+    waterPosAttr.needsUpdate = true;
+  }
+
+  /* ------------------------------------------------------------ 3D scene ops */
+
+  function clearScene() {
+    if (!rootGroup) return;
+    while (rootGroup.children.length) {
+      var o = rootGroup.children.pop();
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) {
+        if (o.material.map && o.material.map !== dotTexture) o.material.map.dispose();
+        o.material.dispose();
+      }
+    }
+    terrainMesh = terrainMat = waterMesh = waterMat = wireObj = null;
+    leveeMeshes = { left: null, right: null };
+    waterPosAttr = terrainColorAttr = null;
+    leveeColorAttrs = { left: null, right: null };
+    markersArr = [];
+    labelSprites = [];
+    shorelineObj = shorelineGeo = shorelinePos = shorelineMat = null;
+    flowPoints = null; flowPosAttr = null; flowParticles = [];
+    selLineObj = null;
+  }
+
+  function makeLabelSprite(text) {
+    var canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 72;
+    var ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 256, 72);
+    var r = 18;
+    ctx.beginPath();
+    ctx.moveTo(r, 6); ctx.lineTo(256 - r, 6); ctx.quadraticCurveTo(250, 6, 250, 6 + r);
+    ctx.lineTo(250, 66 - r); ctx.quadraticCurveTo(250, 66, 256 - r, 66);
+    ctx.lineTo(r, 66); ctx.quadraticCurveTo(6, 66, 6, 66 - r);
+    ctx.lineTo(6, 6 + r); ctx.quadraticCurveTo(6, 6, r, 6);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(15, 31, 42, 0.86)';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 38px Arial, "Malgun Gothic", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 128, 38);
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    var mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+    var sprite = new THREE.Sprite(mat);
+    sprite.renderOrder = 20;
+    return sprite;
+  }
+
+  function makeDotTexture() {
+    if (dotTexture) return dotTexture;
+    var c = document.createElement('canvas');
+    c.width = 32; c.height = 32;
+    var x = c.getContext('2d');
+    var g = x.createRadialGradient(16, 16, 1, 16, 16, 15);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.45, 'rgba(220,246,255,0.9)');
+    g.addColorStop(1, 'rgba(190,235,255,0)');
+    x.fillStyle = g;
+    x.beginPath(); x.arc(16, 16, 15, 0, Math.PI * 2); x.fill();
+    dotTexture = new THREE.CanvasTexture(c);
+    return dotTexture;
+  }
+
+  function buildScene(m) {
+    if (!viewerReady) return;
+    clearScene();
+
+    // terrain
+    var tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.BufferAttribute(m.terrain.positions, 3));
+    terrainColorAttr = new THREE.BufferAttribute(m.terrain.colors, 3);
+    tg.setAttribute('color', terrainColorAttr);
+    tg.setIndex(new THREE.BufferAttribute(m.terrain.indices, 1));
+    tg.computeVertexNormals();
+    terrainMat = new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide,
+      transparent: state.terrainOpacity < 0.999, opacity: state.terrainOpacity
+    });
+    terrainMat.depthWrite = true;
+    terrainMesh = new THREE.Mesh(tg, terrainMat);
+    terrainMesh.frustumCulled = false;
+    rootGroup.add(terrainMesh);
+
+    // water (반투명·미세 파형·은은한 스페큘러 반사)
+    var wg = new THREE.BufferGeometry();
+    waterPosAttr = new THREE.BufferAttribute(m.water.positions, 3);
+    wg.setAttribute('position', waterPosAttr);
+    wg.setIndex(new THREE.BufferAttribute(m.water.indices, 1));
+    var normals = new Float32Array(m.water.positions.length);
+    for (var i = 1; i < normals.length; i += 3) normals[i] = 1;
+    wg.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    var wmatParams = {
+      color: 0x1d6fc0, transparent: true, opacity: state.waterOpacity,
+      roughness: 0.12, metalness: 0.02, clearcoat: 1.0, clearcoatRoughness: 0.12,
+      reflectivity: 0.55, side: THREE.DoubleSide, depthWrite: false
+    };
+    waterMat = (THREE.MeshPhysicalMaterial ? new THREE.MeshPhysicalMaterial(wmatParams) : new THREE.MeshStandardMaterial(wmatParams));
+    waterMesh = new THREE.Mesh(wg, waterMat);
+    waterMesh.frustumCulled = false;
+    waterMesh.renderOrder = 2;
+    rootGroup.add(waterMesh);
+
+    // 수면 접촉 경계선 (지형 × 수면 교차선)
+    var maxShore = (m.nRows - 1) * (m.nCols - 1) * 12;
+    shorelinePos = new Float32Array(maxShore);
+    shorelineGeo = new THREE.BufferGeometry();
+    shorelineGeo.setAttribute('position', new THREE.BufferAttribute(shorelinePos, 3));
+    shorelineGeo.setDrawRange(0, 0);
+    shorelineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false });
+    shorelineObj = new THREE.LineSegments(shorelineGeo, shorelineMat);
+    shorelineObj.frustumCulled = false;
+    shorelineObj.renderOrder = 6;
+    rootGroup.add(shorelineObj);
+
+    // 목표 수위 기준 유수부 흐름 입자 (상류 → 하류)
+    buildFlow(m);
+
+    // levee ribbons
+    var sides = ['left', 'right'];
+    for (var s = 0; s < 2; s++) {
+      var side = sides[s];
+      var lv = m.levee[side];
+      var lg = new THREE.BufferGeometry();
+      lg.setAttribute('position', new THREE.BufferAttribute(lv.positions, 3));
+      leveeColorAttrs[side] = new THREE.BufferAttribute(lv.colors, 3);
+      lg.setAttribute('color', leveeColorAttrs[side]);
+      var lmat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+      var lmesh = new THREE.Mesh(lg, lmat);
+      lmesh.frustumCulled = false;
+      lmesh.renderOrder = 3;
+      rootGroup.add(lmesh);
+      leveeMeshes[side] = lmesh;
+    }
+
+    // markers at stations
+    var mRadius = Math.max(1.0, m.bounds.radius * 0.012);
+    var sphereGeo = new THREE.SphereGeometry(mRadius, 16, 12);
+    markersArr = [];
+    for (var k = 0; k < m.markers.length; k++) {
+      var mk = m.markers[k];
+      var mat = new THREE.MeshBasicMaterial({ color: 0x2abd75 });
+      var mesh = new THREE.Mesh(sphereGeo, mat);
+      mesh.position.set(mk.x, mk.y + mRadius * 1.15, mk.z);
+      mesh.renderOrder = 4;
+      rootGroup.add(mesh);
+      markersArr.push({ mesh: mesh, mat: mat, marker: mk });
+    }
+
+    // station label sprites
+    labelSprites = [];
+    var labelW = Math.max(8, m.bounds.radius * 0.17);
+    for (var q = 0; q < m.judgements.length; q++) {
+      var r = m.rows[m.stationRowIndex[q]];
+      var sprite = makeLabelSprite(m.judgements[q].label);
+      sprite.scale.set(labelW, labelW * (72 / 256), 1);
+      sprite.position.set(r.cx, Math.max(r.crestLeft.el, r.crestRight.el) * m.ve + labelW * 0.36, r.cz);
+      rootGroup.add(sprite);
+      labelSprites.push(sprite);
+    }
+
+    // station survey wireframe lines
+    buildWire(m);
+
+    applyDisplaySettings();
+    syncSceneOffset();
+    updateSelection3D();
+    setCameraPreset(lastPreset || 'overview');
+  }
+
+  function buildFlow(m) {
+    flowParticles = [];
+    var PCOUNT = 240;
+    var tries = 0;
+    while (flowParticles.length < PCOUNT && tries < 5000) {
+      tries++;
+      var ri = Math.floor(Math.random() * m.nRows);
+      var ci = Math.floor(Math.random() * m.nCols);
+      var row = m.rows[ri];
+      if (row.els[ci] > row.wl - 0.25) continue;
+      flowParticles.push({ u: Math.random() * (m.nRows - 1), ci: ci, speed: 0.5 + Math.random() * 0.6 });
+    }
+    if (!flowParticles.length) return;
+    var arr = new Float32Array(flowParticles.length * 3);
+    flowPosAttr = new THREE.BufferAttribute(arr, 3);
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', flowPosAttr);
+    var size = Math.max(1.4, m.bounds.radius * 0.011);
+    var mat = new THREE.PointsMaterial({
+      color: 0xe8f8ff, size: size, sizeAttenuation: true, transparent: true, opacity: 0.78,
+      depthWrite: false, map: makeDotTexture(), alphaTest: 0.04
+    });
+    flowPoints = new THREE.Points(g, mat);
+    flowPoints.frustumCulled = false;
+    flowPoints.renderOrder = 4;
+    rootGroup.add(flowPoints);
+  }
+
+  function updateFlow(dt) {
+    if (!viewerReady || !model || !flowPoints || !flowPosAttr) return;
+    var m = model, rows = m.rows, xs = m.xs, nRows = m.nRows;
+    var arr = flowPosAttr.array;
+    var off = state.offset, ve = m.ve;
+    var rowSpeed = (nRows - 1) / 44; // 전체 유하 약 44초
+    for (var i = 0; i < flowParticles.length; i++) {
+      var p = flowParticles[i];
+      p.u += p.speed * rowSpeed * (dt || 0);
+      if (p.u > nRows - 1) { p.u = 0; p.ci = Math.floor(Math.random() * m.nCols); }
+      var r0 = Math.floor(p.u), r1 = Math.min(nRows - 1, r0 + 1), t = p.u - r0;
+      var row0 = rows[r0], row1 = rows[r1];
+      var ci = p.ci, k = 3 * i;
+      var el = row0.els[ci] + (row1.els[ci] - row0.els[ci]) * t;
+      var wl = row0.wl + (row1.wl - row0.wl) * t + off;
+      if (el > wl - 0.05) { arr[k] = 0; arr[k + 1] = -1e6; arr[k + 2] = 0; continue; }
+      var cx = row0.cx + (row1.cx - row0.cx) * t;
+      var cz = row0.cz + (row1.cz - row0.cz) * t;
+      var nx = row0.nx + (row1.nx - row0.nx) * t;
+      var nz = row0.nz + (row1.nz - row0.nz) * t;
+      var x = xs[ci];
+      arr[k] = cx + x * nx;
+      arr[k + 1] = (wl + 0.04) * ve + 0.12;
+      arr[k + 2] = cz + x * nz;
+    }
+    flowPosAttr.needsUpdate = true;
+  }
+
+  function updateShoreline() {
+    if (!viewerReady || !model || !shorelineObj || !shorelinePos) return;
+    var res = E.buildShoreline(model, shorelinePos);
+    shorelineGeo.setDrawRange(0, res.count);
+    shorelineGeo.attributes.position.needsUpdate = true;
+  }
+
+  function updateSelection3D() {
+    if (!viewerReady || !model) return;
+    if (selLineObj) {
+      rootGroup.remove(selLineObj);
+      selLineObj.geometry.dispose();
+      selLineObj.material.dispose();
+      selLineObj = null;
+    }
+    var row = model.rows[model.stationRowIndex[selIdx]];
+    if (row) {
+      var pts = [];
+      var liftS = 0.14 * model.ve + 0.25;
+      for (var c = 0; c < model.nCols; c++) {
+        var x = model.xs[c];
+        pts.push(row.cx + x * row.nx, row.els[c] * model.ve + liftS, row.cz + x * row.nz);
+      }
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
+      var mat = new THREE.LineBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.98, depthTest: false });
+      selLineObj = new THREE.Line(g, mat);
+      selLineObj.frustumCulled = false;
+      selLineObj.renderOrder = 16;
+      rootGroup.add(selLineObj);
+    }
+    for (var i = 0; i < markersArr.length; i++) {
+      var mk = markersArr[i].marker;
+      markersArr[i].mesh.scale.setScalar(mk.stationIndex === selIdx ? 1.55 : 1.0);
+    }
+  }
+
+  function pickStationAt(clientX, clientY) {
+    if (!viewerReady || !model || !terrainMesh || !raycaster) return;
+    var rect = renderer.domElement.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+    var ny = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
+    var hits = raycaster.intersectObject(terrainMesh, false);
+    if (!hits.length) return;
+    var p = hits[0].point;
+    var best = 0, bestD = Infinity;
+    for (var i = 0; i < model.judgements.length; i++) {
+      var row = model.rows[model.stationRowIndex[i]];
+      var tx = row.nz, tz = -row.nx;
+      var dx = p.x - row.cx, dz = p.z - row.cz;
+      var along = Math.abs(dx * tx + dz * tz);
+      if (along < bestD) { bestD = along; best = i; }
+    }
+    selectStation(best);
+  }
+
+  function buildWire(m) {
+    var pts = [];
+    var liftW = 0.1 * m.ve + 0.12;
+    for (var k = 0; k < m.stationRowIndex.length; k++) {
+      var r = m.stationRowIndex[k];
+      var row = m.rows[r];
+      for (var c = 0; c < m.nCols - 1; c++) {
+        var x0 = m.xs[c], x1 = m.xs[c + 1];
+        pts.push(row.cx + x0 * row.nx, row.els[c] * m.ve + liftW, row.cz + x0 * row.nz);
+        pts.push(row.cx + x1 * row.nx, row.els[c + 1] * m.ve + liftW, row.cz + x1 * row.nz);
+      }
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pts), 3));
+    var mat = new THREE.LineBasicMaterial({ color: 0x133344, transparent: true, opacity: 0.85 });
+    wireObj = new THREE.LineSegments(g, mat);
+    wireObj.visible = state.wire;
+    wireObj.renderOrder = 5;
+    rootGroup.add(wireObj);
+  }
+
+  function applyDisplaySettings() {
+    if (!viewerReady) return;
+    if (terrainMat) {
+      terrainMat.opacity = state.terrainOpacity;
+      var trans = state.terrainOpacity < 0.999;
+      if (terrainMat.transparent !== trans) { terrainMat.transparent = trans; terrainMat.needsUpdate = true; }
+    }
+    if (waterMat) waterMat.opacity = state.waterOpacity;
+    if (flowPoints) flowPoints.material.opacity = 0.4 + state.waterOpacity * 0.55;
+    if (wireObj) wireObj.visible = state.wire;
+  }
+
+  function syncSceneOffset() {
+    if (!viewerReady || !model) return;
+    if (waterPosAttr) waterPosAttr.needsUpdate = true;
+    if (terrainColorAttr) terrainColorAttr.needsUpdate = true;
+    if (leveeColorAttrs.left) leveeColorAttrs.left.needsUpdate = true;
+    if (leveeColorAttrs.right) leveeColorAttrs.right.needsUpdate = true;
+    for (var i = 0; i < markersArr.length; i++) {
+      var mk = markersArr[i].marker;
+      var j = model.judgements[mk.stationIndex];
+      if (!j) continue;
+      var sd = j[mk.side];
+      var col = STATUS_COLOR[sd.status];
+      markersArr[i].mat.color.setRGB(col[0], col[1], col[2]);
+    }
+    updateShoreline();
+  }
+
+  function setCameraPreset(name) {
+    lastPreset = name;
+    var btns = document.querySelectorAll('.rv-cam-btn');
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle('is-active', btns[i].getAttribute('data-cam') === name);
+    }
+    if (!viewerReady || !model) return;
+    var b = model.bounds;
+    var c = new THREE.Vector3(b.center.x, b.center.y, b.center.z);
+    var R = b.radius;
+    var pos, tgt = c.clone();
+    if (name === 'upstream') {
+      pos = new THREE.Vector3(c.x, c.y + R * 0.55, c.z + R * 2.05);
+      tgt = new THREE.Vector3(c.x, c.y - R * 0.04, c.z - R * 0.12);
+    } else if (name === 'profile') {
+      pos = new THREE.Vector3(c.x + R * 2.65, c.y + R * 0.30, c.z);
+    } else if (name === 'top') {
+      pos = new THREE.Vector3(c.x, c.y + R * 3.05, c.z - R * 0.55);
+    } else {
+      pos = new THREE.Vector3(c.x + R * 1.15, c.y + R * 1.25, c.z + R * 1.25);
+    }
+    camera.position.copy(pos);
+    camera.near = Math.max(0.1, R * 0.004);
+    camera.far = Math.max(2000, R * 40);
+    camera.updateProjectionMatrix();
+    controls.target.copy(tgt);
+    controls.minDistance = R * 0.12;
+    controls.maxDistance = R * 9;
+    controls.update();
+  }
+
+  /* --------------------------------------------------------------- sample load */
+
+  function loadSample(id) {
+    var s = E.SAMPLES[id];
+    if (!s) return;
+    stopAnimation();
+    $('dataInput').value = s.input;
+    $('qInput').value = s.q;
+    $('fbInput').value = s.freeboard;
+    $('modeSelect').value = s.mode;
+    $('ampInput').value = s.amplitude || '';
+    $('waveInput').value = s.wavelength || '';
+    $('enInput').value = s.enText || '';
+    $('offsetSlider').value = '0';
+    $('offsetValue').textContent = '+0.00 m';
+    state.offset = 0;
+    $('sampleMeander').classList.toggle('is-active', id === 'meander');
+    $('sampleStraight').classList.toggle('is-active', id === 'straight');
+    updateModeFields();
+    updateFreeboardField();
+    lastPreset = 'overview';
+    selIdx = 0;
+    refresh();
+    setCameraPreset('overview');
+    setExportStatus('');
+  }
+
+  /* ------------------------------------------------------------------- events */
+
+  function bindEvents() {
+    $('sampleMeander').addEventListener('click', function () { loadSample('meander'); });
+    $('sampleStraight').addEventListener('click', function () { loadSample('straight'); });
+    $('stationChips').addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-station]') : null;
+      if (btn) selectStation(Number(btn.getAttribute('data-station')));
+    });
+    $('judgeBody').addEventListener('click', function (e) {
+      var tr = e.target && e.target.closest ? e.target.closest('tr[data-station]') : null;
+      if (tr) selectStation(Number(tr.getAttribute('data-station')));
+    });
+    $('resetBtn').addEventListener('click', function () {
+      var active = $('sampleStraight').classList.contains('is-active') ? 'straight' : 'meander';
+      $('veSlider').value = '2';
+      $('veValue').textContent = '2.0×';
+      state.ve = 2;
+      loadSample(active);
+    });
+
+    $('dataInput').addEventListener('input', scheduleRefresh);
+    $('enInput').addEventListener('input', scheduleRefresh);
+
+    $('qInput').addEventListener('input', function () { updateFreeboardField(); refresh(); });
+    $('fbInput').addEventListener('input', function () { refresh(); });
+    $('modeSelect').addEventListener('change', function () { updateModeFields(); refresh(); });
+    $('ampInput').addEventListener('input', scheduleRefresh);
+    $('waveInput').addEventListener('input', scheduleRefresh);
+
+    $('veSlider').addEventListener('input', function () {
+      state.ve = parseFloat($('veSlider').value) || 1;
+      $('veValue').textContent = state.ve.toFixed(1) + '×';
+      refresh();
+    });
+
+    $('wireToggle').addEventListener('change', function () {
+      state.wire = $('wireToggle').checked;
+      applyDisplaySettings();
+    });
+    $('terrainOpacity').addEventListener('input', function () {
+      state.terrainOpacity = parseFloat($('terrainOpacity').value);
+      $('terrainOpacityValue').textContent = Math.round(state.terrainOpacity * 100) + '%';
+      applyDisplaySettings();
+    });
+    $('waterOpacity').addEventListener('input', function () {
+      state.waterOpacity = parseFloat($('waterOpacity').value);
+      $('waterOpacityValue').textContent = Math.round(state.waterOpacity * 100) + '%';
+      applyDisplaySettings();
+    });
+
+    $('offsetSlider').addEventListener('input', function () {
+      if (state.animating) stopAnimation();
+      setOffset(parseFloat($('offsetSlider').value), true);
+    });
+    $('animBtn').addEventListener('click', startStopAnimation);
+
+    var camBtns = document.querySelectorAll('.rv-cam-btn');
+    for (var i = 0; i < camBtns.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () { setCameraPreset(btn.getAttribute('data-cam')); });
+      })(camBtns[i]);
+    }
+
+    $('pngBtn').addEventListener('click', exportPNG);
+    $('dxfBtn').addEventListener('click', exportDXF);
+    $('objBtn').addEventListener('click', exportOBJ);
+  }
+
+  /* --------------------------------------------------------------------- init */
+
+  function init() {
+    bindEvents();
+    loadSample('meander');
+    startThree();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
