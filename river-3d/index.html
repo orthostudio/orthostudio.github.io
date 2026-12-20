@@ -1448,8 +1448,8 @@
     for (var i = 1; i < normals.length; i += 3) normals[i] = 1;
     wg.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
     var wmatParams = {
-      color: 0x1d6fc0, transparent: true, opacity: state.waterOpacity,
-      roughness: 0.12, metalness: 0.02, clearcoat: 1.0, clearcoatRoughness: 0.12,
+      color: 0x16599e, transparent: true, opacity: state.waterOpacity,
+      roughness: 0.12, metalness: 0.02, clearcoat: 0.9, clearcoatRoughness: 0.14,
       reflectivity: 0.55, side: THREE.DoubleSide, depthWrite: false
     };
     waterMat = (THREE.MeshPhysicalMaterial ? new THREE.MeshPhysicalMaterial(wmatParams) : new THREE.MeshStandardMaterial(wmatParams));
