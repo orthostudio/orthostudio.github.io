@@ -995,7 +995,7 @@
         const wlColor = wZone[base + c] ? wl : null;
         const col = terrainColor(el, minEl, maxEl, wlColor, slope);
         // 미세한 표면 명도 변화로 단조로운 평면 느낌 완화 (결정적 사인 노이즈)
-        const tone = 1 + 0.05 * Math.sin(xs[c] * 0.63 + rows[r].s * 0.11) + 0.032 * Math.sin(xs[c] * 1.57 - rows[r].s * 0.23 + 1.3);
+        const tone = 1 + 0.028 * Math.sin(xs[c] * 0.41 + rows[r].s * 0.06) + 0.018 * Math.sin(xs[c] * 1.13 - rows[r].s * 0.17 + 1.3);
         const p = 3 * (base + c);
         tColors[p] = Math.min(1, col[0] * tone); tColors[p + 1] = Math.min(1, col[1] * tone); tColors[p + 2] = Math.min(1, col[2] * tone);
       }
