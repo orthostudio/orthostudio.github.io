@@ -83,7 +83,7 @@
 .rv-anim-btn { font: inherit; font-size: 12.5px; font-weight: 700; color: var(--accent-ink); background: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 6px 14px; cursor: pointer; line-height: 1.5; }
 .rv-anim-btn:hover { filter: brightness(1.06); }
 .rv-anim-btn.is-playing { background: var(--rv-over); border-color: var(--rv-over); color: #fff; }
-.rv-viewport { position: relative; height: 580px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: radial-gradient(120% 95% at 50% 0%, #f7fafc 0%, #dae6ee 44%, #b7cad7 100%); }
+.rv-viewport { position: relative; height: 580px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: radial-gradient(125% 100% at 50% 0%, #f4f8fa 0%, #d3e0e8 46%, #a8becd 100%); }
 @media (prefers-color-scheme: dark) {
   .rv-viewport { background: radial-gradient(120% 95% at 50% 0%, #1a3a48 0%, #0d1e28 52%, #060f16 100%); }
 }
@@ -285,8 +285,8 @@
           <div class="rv-field">
             <label for="veSlider">수직 과장 배율</label>
             <div class="rv-range-row">
-              <input type="range" id="veSlider" min="1" max="8" step="0.5" value="2" aria-describedby="veValue">
-              <output id="veValue" for="veSlider">2.0×</output>
+              <input type="range" id="veSlider" min="1" max="8" step="0.5" value="3" aria-describedby="veValue">
+              <output id="veValue" for="veSlider">3.0×</output>
             </div>
           </div>
           <div class="rv-field" id="meanderFields">
@@ -593,7 +593,7 @@
   var STATUS_COLOR = E.STATUS_COLOR;
 
   var state = {
-    ve: 2, offset: 0, wire: false, terrainOpacity: 0.94, waterOpacity: 0.68,
+    ve: 3, offset: 0, wire: false, terrainOpacity: 0.94, waterOpacity: 0.68,
     animating: false, animStart: 0,
     mode: 'meander', q: '', fb: '1.0', amp: '', wave: '', en: ''
   };
@@ -620,6 +620,7 @@
   var selLineObj = null;
   var dotTexture = null;
   var lastFrameTime = 0;
+  var keyLight = null;
 
   /* ------------------------------------------------------------ formatting */
 
@@ -1254,6 +1255,8 @@
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(42, 1, 1, 5000);
     controls = new OrbitControls(camera, renderer.domElement);
@@ -1264,15 +1267,20 @@
     raycaster = new THREE.Raycaster();
 
     // 3점 조명: 하늘·지면 헤미스피어 + 키(좌상 전방) + 필(우측) + 림(후방)
-    var hemi = new THREE.HemisphereLight(0xf2fbff, 0x4a5750, 0.82);
+    var hemi = new THREE.HemisphereLight(0xf0f8ff, 0x46524b, 0.62);
     scene.add(hemi);
-    var keyLight = new THREE.DirectionalLight(0xffffff, 1.0);
+    keyLight = new THREE.DirectionalLight(0xfff9f0, 0.85);
     keyLight.position.set(0.55, 1.0, 0.65);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.normalBias = 0.06;
     scene.add(keyLight);
-    var fillLight = new THREE.DirectionalLight(0xdbeaff, 0.36);
+    scene.add(keyLight.target);
+    var fillLight = new THREE.DirectionalLight(0xd8e8ff, 0.25);
     fillLight.position.set(-0.75, 0.5, 0.35);
     scene.add(fillLight);
-    var rimLight = new THREE.DirectionalLight(0xfff1de, 0.30);
+    var rimLight = new THREE.DirectionalLight(0xfff2e0, 0.22);
     rimLight.position.set(0.15, 0.55, -0.9);
     scene.add(rimLight);
 
@@ -1423,6 +1431,18 @@
     if (!viewerReady) return;
     clearScene();
 
+    // 키 라이트·그림자 카메라를 모델 범위에 맞추기
+    if (keyLight) {
+      var bc = m.bounds.center, bR = m.bounds.radius;
+      keyLight.position.set(bc.x + bR * 0.62, bc.y + bR * 1.15, bc.z + bR * 0.72);
+      keyLight.target.position.set(bc.x, bc.y, bc.z);
+      keyLight.target.updateMatrixWorld();
+      var sc = keyLight.shadow.camera;
+      sc.left = -bR * 1.3; sc.right = bR * 1.3; sc.top = bR * 1.3; sc.bottom = -bR * 1.3;
+      sc.near = Math.max(0.5, bR * 0.05); sc.far = bR * 5.5;
+      sc.updateProjectionMatrix();
+    }
+
     // terrain
     var tg = new THREE.BufferGeometry();
     tg.setAttribute('position', new THREE.BufferAttribute(m.terrain.positions, 3));
@@ -1437,6 +1457,8 @@
     terrainMat.depthWrite = true;
     terrainMesh = new THREE.Mesh(tg, terrainMat);
     terrainMesh.frustumCulled = false;
+    terrainMesh.castShadow = true;
+    terrainMesh.receiveShadow = true;
     rootGroup.add(terrainMesh);
 
     // water (반투명·미세 파형·은은한 스페큘러 반사)
@@ -1708,7 +1730,7 @@
     } else if (name === 'top') {
       pos = new THREE.Vector3(c.x, c.y + R * 3.05, c.z - R * 0.55);
     } else {
-      pos = new THREE.Vector3(c.x + R * 0.98, c.y + R * 0.98, c.z + R * 1.12);
+      pos = new THREE.Vector3(c.x + R * 0.98, c.y + R * 0.86, c.z + R * 1.15);
     }
     camera.position.copy(pos);
     camera.near = Math.max(0.1, R * 0.004);
@@ -1762,9 +1784,9 @@
     });
     $('resetBtn').addEventListener('click', function () {
       var active = $('sampleStraight').classList.contains('is-active') ? 'straight' : 'meander';
-      $('veSlider').value = '2';
-      $('veValue').textContent = '2.0×';
-      state.ve = 2;
+      $('veSlider').value = '3';
+      $('veValue').textContent = '3.0×';
+      state.ve = 3;
       loadSample(active);
     });
 
