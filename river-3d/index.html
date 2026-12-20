@@ -1018,7 +1018,16 @@
     }
     try {
       renderer.render(scene, camera);
-      var url = renderer.domElement.toDataURL('image/png');
+      var srcC = renderer.domElement;
+      // 캔버스는 투명 배경이므로 뷰포트와 같은 스튜디오 그라디언트를 합성해 저장
+      var outC = document.createElement('canvas');
+      outC.width = srcC.width; outC.height = srcC.height;
+      var g2 = outC.getContext('2d');
+      var rg = g2.createRadialGradient(outC.width * 0.5, 0, 0, outC.width * 0.5, 0, Math.max(outC.width, outC.height) * 1.25);
+      rg.addColorStop(0, '#f4f8fa'); rg.addColorStop(0.46, '#d3e0e8'); rg.addColorStop(1, '#a8becd');
+      g2.fillStyle = rg; g2.fillRect(0, 0, outC.width, outC.height);
+      g2.drawImage(srcC, 0, 0);
+      var url = outC.toDataURL('image/png');
       var a = document.createElement('a');
       a.href = url;
       a.download = 'river-3d_' + stamp() + '.png';
@@ -1188,7 +1197,7 @@
     }
     // WL & required labels
     out.push('<text class="mn-label water" x="' + (mL + 4) + '" y="' + f1(Y(simWL) - 6) + '">시뮬 수위 EL ' + simWL.toFixed(2) + ' m</text>');
-    out.push('<text class="mn-label req" x="' + (W - mR - 4) + '" y="' + f1(Y(reqEl) - 6) + '" text-anchor="end">필요 마루 EL ' + reqEl.toFixed(2) + ' m</text>');
+    out.push('<text class="mn-label req" x="' + (W - mR - 4) + '" y="' + f1(Y(reqEl) + 14) + '" text-anchor="end">필요 마루 EL ' + reqEl.toFixed(2) + ' m</text>');
     out.push('<text class="mn-title" x="' + mL + '" y="18">STA ' + esc(j.label) + '  ·  기준 WL ' + j.wl.toFixed(2) + ' m  ·  시뮬 수위 ' + j.simWL.toFixed(2) + ' m  ·  기준 여유고 ' + model.freeboard.toFixed(2) + ' m  ·  수위 오프셋 ' + signed(state.offset, 2) + ' m</text>');
     svg.innerHTML = out.join('');
   }
@@ -1726,14 +1735,14 @@
     var R = b.radius;
     var pos, tgt = c.clone();
     if (name === 'upstream') {
-      pos = new THREE.Vector3(c.x, c.y + R * 0.55, c.z + R * 1.9);
+      pos = new THREE.Vector3(c.x, c.y + R * 0.58, c.z + R * 2.0);
       tgt = new THREE.Vector3(c.x, c.y - R * 0.04, c.z - R * 0.12);
     } else if (name === 'profile') {
       pos = new THREE.Vector3(c.x + R * 2.65, c.y + R * 0.30, c.z);
     } else if (name === 'top') {
-      pos = new THREE.Vector3(c.x, c.y + R * 3.05, c.z - R * 0.55);
+      pos = new THREE.Vector3(c.x, c.y + R * 3.35, c.z - R * 0.35);
     } else {
-      pos = new THREE.Vector3(c.x + R * 0.98, c.y + R * 0.86, c.z + R * 1.15);
+      pos = new THREE.Vector3(c.x + R * 1.12, c.y + R * 0.98, c.z + R * 1.32);
     }
     camera.position.copy(pos);
     camera.near = Math.max(0.1, R * 0.004);
