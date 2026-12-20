@@ -1267,9 +1267,9 @@
     raycaster = new THREE.Raycaster();
 
     // 3점 조명: 하늘·지면 헤미스피어 + 키(좌상 전방) + 필(우측) + 림(후방)
-    var hemi = new THREE.HemisphereLight(0xf0f8ff, 0x46524b, 0.62);
+    var hemi = new THREE.HemisphereLight(0xf0f8ff, 0x46524b, 0.52);
     scene.add(hemi);
-    keyLight = new THREE.DirectionalLight(0xfff9f0, 0.85);
+    keyLight = new THREE.DirectionalLight(0xfff9f0, 0.98);
     keyLight.position.set(0.55, 1.0, 0.65);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(2048, 2048);
@@ -1277,7 +1277,7 @@
     keyLight.shadow.normalBias = 0.06;
     scene.add(keyLight);
     scene.add(keyLight.target);
-    var fillLight = new THREE.DirectionalLight(0xd8e8ff, 0.25);
+    var fillLight = new THREE.DirectionalLight(0xd8e8ff, 0.22);
     fillLight.position.set(-0.75, 0.5, 0.35);
     scene.add(fillLight);
     var rimLight = new THREE.DirectionalLight(0xfff2e0, 0.22);
@@ -1437,7 +1437,7 @@
     // 키 라이트·그림자 카메라를 모델 범위에 맞추기
     if (keyLight) {
       var bc = m.bounds.center, bR = m.bounds.radius;
-      keyLight.position.set(bc.x + bR * 0.62, bc.y + bR * 1.15, bc.z + bR * 0.72);
+      keyLight.position.set(bc.x + bR * 0.82, bc.y + bR * 0.98, bc.z + bR * 0.52);
       keyLight.target.position.set(bc.x, bc.y, bc.z);
       keyLight.target.updateMatrixWorld();
       var sc = keyLight.shadow.camera;

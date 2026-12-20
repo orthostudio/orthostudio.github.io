@@ -712,7 +712,7 @@
     let c = elevationRamp((el - minEl) / span);
     // 경사 기반: 급한 사면(호안·제방 사면)은 흙·자갈 톤으로
     if (slope !== undefined && slope !== null && isFinite(slope)) {
-      const ks = clamp((slope - 0.22) / 0.7, 0, 1) * 0.6;
+      const ks = clamp((slope - 0.10) / 0.42, 0, 1) * 0.72;
       if (ks > 0) {
         c = [
           c[0] + (EARTH_TINT[0] - c[0]) * ks,
@@ -867,7 +867,7 @@
 
     // 제방 마루 리본 (단면 방향 폭 2*halfW, 표고 방향 lift)
     const lift = 0.15 * ve + 0.15;
-    const halfW = Math.max(0.9, (meta.xMax - meta.xMin) * 0.012);
+    const halfW = Math.max(0.7, (meta.xMax - meta.xMin) * 0.007);
     function buildRibbon(side) {
       const nSeg = nRows - 1;
       const positions = new Float32Array(nSeg * 6 * 3);
@@ -994,8 +994,10 @@
         // 제방 밖 제내지(zone=0)는 제방에 막혀 물이 들지 않으므로 수심 색을 칠하지 않는다
         const wlColor = wZone[base + c] ? wl : null;
         const col = terrainColor(el, minEl, maxEl, wlColor, slope);
+        // 미세한 표면 명도 변화로 단조로운 평면 느낌 완화 (결정적 사인 노이즈)
+        const tone = 1 + 0.05 * Math.sin(xs[c] * 0.63 + rows[r].s * 0.11) + 0.032 * Math.sin(xs[c] * 1.57 - rows[r].s * 0.23 + 1.3);
         const p = 3 * (base + c);
-        tColors[p] = col[0]; tColors[p + 1] = col[1]; tColors[p + 2] = col[2];
+        tColors[p] = Math.min(1, col[0] * tone); tColors[p + 1] = Math.min(1, col[1] * tone); tColors[p + 2] = Math.min(1, col[2] * tone);
       }
     }
     const sides = ['left', 'right'];
@@ -1229,7 +1231,7 @@
 
     // 제방 마루 리본 (상태별 ACI 색상)
     const lift = 0.2;
-    const halfW = Math.max(0.9, (model.xSpan || 100) * 0.012);
+    const halfW = Math.max(0.7, (model.xSpan || 100) * 0.007);
     function leveeFaces(side, layer) {
       const lv = model.levee[side];
       for (let sg = 0; sg < rows.length - 1; sg++) {
@@ -1355,7 +1357,7 @@
 
     // ---- levee ribbons
     const lift = 0.2;
-    const halfW = Math.max(0.9, (model.xSpan || 100) * 0.012);
+    const halfW = Math.max(0.7, (model.xSpan || 100) * 0.007);
     function leveeGroup(side, name) {
       out.push('o ' + name);
       out.push('g ' + name);
