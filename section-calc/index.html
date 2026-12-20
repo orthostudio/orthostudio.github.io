@@ -1,0 +1,1241 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>횡단면 수리계산기 · Manning 등류·합성조도·제방 여유고 · River Studio</title>
+<meta name="description" content="측량 횡단 좌표를 붙여넣으면 Manning 등류수위·한계수심·평균유속·Froude 수·평균소류력을 계산하고, KDS 51 50 05 하천제방 여유고 표 4.1-1 기준으로 좌·우안 제방 적부를 판정합니다. 복단면 소구간 분할법(Lotter/HEC-RAS)과 Einstein-Horton 합성조도 비교, 실시간 SVG 단면도, AutoCAD DXF·CSV 내보내기까지 브라우저에서 처리합니다.">
+<link rel="canonical" href="https://orthostudio.github.io/section-calc/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%2327594c'/%3E%3Cpath d='M7 24c4-5 8-5 13 0s9 5 13 0M7 17c4-5 8-5 13 0s9 5 13 0' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/content.css">
+<meta name="google-adsense-account" content="ca-pub-2181192700868068">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2181192700868068" crossorigin="anonymous"></script>
+<style>
+:root {
+  --sc-ok: #1f6b47; --sc-ok-bg: #e8f3ed; --sc-ok-bd: #b7d9c6;
+  --sc-bad: #b3342c; --sc-bad-bg: #fbeceb; --sc-bad-bd: #efc0bc;
+  --sc-warn: #8a5a10; --sc-warn-bg: #fdf3e2; --sc-warn-bd: #f0d7a8;
+  --sc-water: #2a72c9; --sc-water-fill: rgba(66, 133, 214, .22);
+  --sc-critical: #b9660a; --sc-req: #2b7a4b;
+  --sc-ground: #5a5446; --sc-ground-fill: rgba(138, 124, 99, .16);
+  --sc-boundary: #8a94a0; --sc-grid: #e3e8ed; --sc-axis: #9aa6b0; --sc-hover: #e77845;
+  --sc-row-h0: #edf4fd; --sc-row-hc: #fdf5e6;
+  --sc-tag-ink: #ffffff;
+  --sc-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sc-ok: #7fd8ab; --sc-ok-bg: #163125; --sc-ok-bd: #28543e;
+    --sc-bad: #ff9c94; --sc-bad-bg: #3a1d1b; --sc-bad-bd: #6a322d;
+    --sc-warn: #f5c77e; --sc-warn-bg: #33270f; --sc-warn-bd: #5e4a22;
+    --sc-water: #6fb0f5; --sc-water-fill: rgba(93, 160, 240, .25);
+    --sc-critical: #f0b458; --sc-req: #6fd39b;
+    --sc-ground: #d2c9b5; --sc-ground-fill: rgba(190, 175, 145, .13);
+    --sc-boundary: #7c8894; --sc-grid: #262d34; --sc-axis: #74808b; --sc-hover: #f2a07c;
+    --sc-row-h0: #1a2735; --sc-row-hc: #2e2617;
+    --sc-tag-ink: #0f1215;
+  }
+}
+.sc-main { max-width: 1180px; margin: 0 auto; padding: 0 32px 72px; }
+.sc-crumb { font-size: 12px; color: var(--faint); margin: 28px 0 18px; }
+.sc-crumb a { color: var(--faint); }
+.sc-hero { padding: 44px 44px; }
+.sc-hero .hub-title { font-size: 40px; letter-spacing: -1.8px; line-height: 1.25; margin: 14px 0; }
+.sc-hero .hub-lead { font-size: 16px; line-height: 1.8; }
+.sc-hero code { background: rgba(255,255,255,.14); color: #fff; font-size: 12.5px; }
+.sc-hero .hub-actions { margin-top: 24px; }
+.sc-layout { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 18px; align-items: start; }
+.sc-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 22px; box-shadow: var(--shadow-card); min-width: 0; }
+.sc-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.sc-card-head .kicker { display: block; font-size: 11px; font-weight: 700; letter-spacing: .16em; color: var(--eyebrow); }
+.sc-card-head h2 { margin: 4px 0 0; font-size: 21px; letter-spacing: -.5px; line-height: 1.4; color: var(--ink); }
+.sc-label { display: block; font-size: 12.5px; font-weight: 700; color: var(--ink-2); margin: 12px 0 5px; line-height: 1.5; }
+.sc-label:first-child { margin-top: 0; }
+.sc-textarea { width: 100%; font-family: var(--sc-mono); font-size: 12.5px; line-height: 1.55; color: var(--ink); background: var(--surface-soft); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; resize: vertical; min-height: 194px; }
+.sc-textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.sc-chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.sc-chip-btn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink-2); background: var(--surface-alt); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; line-height: 1.5; }
+.sc-chip-btn:hover { border-color: var(--accent); color: var(--accent-text); }
+.sc-mini-btn { font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; cursor: pointer; line-height: 1.5; }
+.sc-mini-btn:hover { border-color: var(--accent); color: var(--accent-text); }
+.sc-hint { font-size: 12px; line-height: 1.65; color: var(--faint); margin: 8px 0 0; }
+.sc-parse { font-size: 12.5px; line-height: 1.6; color: var(--muted); margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+.sc-parse.is-ok { color: var(--sc-ok); }
+.sc-parse.is-error { color: var(--sc-bad); font-weight: 600; }
+.sc-divider { height: 1px; background: var(--line-soft); margin: 16px 0 12px; }
+.sc-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.sc-field { min-width: 0; }
+.sc-field label { display: block; font-size: 12px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; line-height: 1.45; }
+.sc-field input[type="text"], .sc-field select { width: 100%; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: var(--surface-soft); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.sc-field input:focus, .sc-field select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.sc-full { grid-column: 1 / -1; }
+.sc-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; background: var(--surface-alt); border: 1px solid var(--line); border-radius: 9px; padding: 4px; }
+.sc-seg label { position: relative; display: block; cursor: pointer; margin: 0; }
+.sc-seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sc-seg span { display: block; text-align: center; font-size: 11.5px; font-weight: 700; line-height: 1.35; padding: 7px 5px; border-radius: 6px; color: var(--muted); }
+.sc-seg input:checked + span { background: var(--surface); color: var(--accent-text); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+.sc-seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sc-verdict { border: 1px solid var(--line); border-radius: 12px; padding: 15px 18px; background: var(--surface-soft); display: flex; gap: 14px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.sc-verdict.is-bad { border-color: var(--sc-bad-bd); background: var(--sc-bad-bg); }
+.sc-verdict-label { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+.sc-verdict-value { font-size: 30px; font-weight: 750; letter-spacing: -.8px; line-height: 1.25; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sc-verdict-value small { font-size: 15px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-left: 2px; }
+.sc-verdict-sub { font-size: 12.5px; line-height: 1.65; color: var(--muted); margin-top: 4px; }
+.sc-verdict-chips { display: flex; flex-direction: column; gap: 7px; align-items: flex-end; }
+.sc-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 999px; border: 1px solid transparent; line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sc-badge.ok { background: var(--sc-ok-bg); color: var(--sc-ok); border-color: var(--sc-ok-bd); }
+.sc-badge.bad { background: var(--sc-bad-bg); color: var(--sc-bad); border-color: var(--sc-bad-bd); }
+.sc-badge.warn { background: var(--sc-warn-bg); color: var(--sc-warn); border-color: var(--sc-warn-bd); }
+.sc-badge.neutral { background: var(--surface-alt); color: var(--muted); border-color: var(--line); }
+.sc-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.sc-kpi { border: 1px solid var(--line-soft); border-radius: 10px; padding: 11px 12px; background: var(--surface-soft); min-width: 0; }
+.sc-kpi span { display: block; font-size: 11.5px; font-weight: 600; color: var(--faint); line-height: 1.5; }
+.sc-kpi strong { display: block; font-size: 19px; font-weight: 750; letter-spacing: -.3px; color: var(--ink); line-height: 1.4; font-variant-numeric: tabular-nums; }
+.sc-kpi strong small { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 2px; }
+.sc-kpi em { display: block; font-style: normal; font-size: 11px; color: var(--muted); line-height: 1.5; margin-top: 1px; }
+.sc-sub { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 22px 0 8px; font-size: 14.5px; font-weight: 750; letter-spacing: -.2px; color: var(--ink); }
+.sc-sub small { font-size: 11.5px; font-weight: 500; color: var(--faint); }
+.sc-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.sc-table-scroll { max-height: 540px; overflow: auto; }
+.sc-table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.55; font-variant-numeric: tabular-nums; }
+.sc-table th { position: sticky; top: 0; z-index: 1; background: var(--table-head); color: var(--ink-2); font-size: 11.5px; font-weight: 700; white-space: nowrap; text-align: right; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+.sc-table td { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); text-align: right; white-space: nowrap; color: var(--ink-2); }
+.sc-table th.left, .sc-table td.left { text-align: left; }
+.sc-table tbody tr:last-child td { border-bottom: 0; }
+.sc-table tr.is-h0 td { background: var(--sc-row-h0); }
+.sc-table tr.is-hc td { background: var(--sc-row-hc); }
+.sc-table tr.is-total td { font-weight: 700; color: var(--ink); background: var(--surface-alt); }
+.sc-table tr.is-current td { background: var(--sc-row-h0); font-weight: 700; color: var(--ink); }
+.sc-table td.cell-ok { color: var(--sc-ok); font-weight: 700; }
+.sc-table td.cell-bad { color: var(--sc-bad); font-weight: 700; }
+.sc-tag { display: inline-block; margin-left: 6px; font-size: 10px; font-weight: 700; letter-spacing: .02em; padding: 1px 6px; border-radius: 999px; vertical-align: middle; line-height: 1.55; }
+.sc-tag.h0 { background: var(--sc-water); color: var(--sc-tag-ink); }
+.sc-tag.hc { background: var(--sc-critical); color: var(--sc-tag-ink); }
+.sc-now-tag { margin-left: 8px; }
+.sc-caption { font-size: 11.5px; line-height: 1.65; color: var(--faint); margin: 8px 0 0; }
+.sc-warnings { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.sc-warnings li { font-size: 12.5px; line-height: 1.65; padding: 9px 12px; border-radius: 8px; background: var(--sc-warn-bg); border: 1px solid var(--sc-warn-bd); color: var(--sc-warn); }
+.sc-errors { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.sc-errors li { font-size: 12.5px; line-height: 1.65; padding: 9px 12px; border-radius: 8px; background: var(--sc-bad-bg); border: 1px solid var(--sc-bad-bd); color: var(--sc-bad); font-weight: 600; }
+.sc-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); align-items: center; }
+.sc-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sc-key { width: 18px; height: 0; border-top: 2.5px solid var(--ink-2); display: inline-block; }
+.sc-key.water { border-color: var(--sc-water); }
+.sc-key.crit { border-top-style: dashed; border-color: var(--sc-critical); }
+.sc-key.req { border-top-style: dotted; border-color: var(--sc-req); }
+.sc-key.bnd { border-top-style: dashed; border-color: var(--sc-boundary); }
+.sc-key.ground { border-color: var(--sc-ground); }
+.sc-key.fill { height: 10px; width: 14px; border: 1px solid var(--sc-water); background: var(--sc-water-fill); }
+.sc-diagram-wrap { position: relative; }
+#sectionSvg { display: block; width: 100%; height: auto; aspect-ratio: 1000 / 470; touch-action: pan-y; }
+.sc-svg-grid { stroke: var(--sc-grid); stroke-width: 1; }
+.sc-svg-axis { stroke: var(--sc-axis); stroke-width: 1.2; }
+.sc-svg-axis-text { fill: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sc-svg-ground-line { fill: none; stroke: var(--sc-ground); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.sc-svg-ground-fill { fill: var(--sc-ground-fill); }
+.sc-svg-water-fill { fill: var(--sc-water-fill); }
+.sc-svg-water-line { stroke: var(--sc-water); stroke-width: 2.2; fill: none; }
+.sc-svg-critical-line { stroke: var(--sc-critical); stroke-width: 2; stroke-dasharray: 8 6; fill: none; }
+.sc-svg-req-line { stroke: var(--sc-req); stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round; fill: none; }
+.sc-svg-boundary { stroke: var(--sc-boundary); stroke-width: 1.3; stroke-dasharray: 5 5; }
+.sc-svg-label { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.sc-svg-label.water { fill: var(--sc-water); }
+.sc-svg-label.crit { fill: var(--sc-critical); }
+.sc-svg-label.req { fill: var(--sc-req); }
+.sc-svg-label.bnd { fill: var(--muted); font-weight: 600; font-size: 11.5px; }
+.sc-svg-label.crest-ok { fill: var(--sc-ok); }
+.sc-svg-label.crest-bad { fill: var(--sc-bad); }
+.sc-svg-label.note { fill: var(--muted); font-size: 11.5px; font-weight: 500; }
+.sc-svg-crest { stroke: var(--surface); stroke-width: 2; }
+.sc-svg-crest.ok { fill: var(--sc-ok); }
+.sc-svg-crest.bad { fill: var(--sc-bad); }
+.sc-svg-crest.na { fill: var(--muted); }
+.sc-svg-hover { stroke: var(--sc-hover); stroke-width: 1.4; stroke-dasharray: 4 4; pointer-events: none; }
+.sc-tip { position: absolute; z-index: 5; min-width: 196px; max-width: 280px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-card-hover); padding: 10px 12px; font-size: 12px; line-height: 1.65; color: var(--ink-2); pointer-events: none; font-variant-numeric: tabular-nums; }
+.sc-tip b { display: block; font-size: 12.5px; color: var(--ink); margin-bottom: 4px; }
+.sc-tip .row { display: flex; justify-content: space-between; gap: 14px; }
+.sc-tip .row span:first-child { color: var(--muted); }
+.sc-tip .sub { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line-soft); font-size: 11px; color: var(--faint); }
+.sc-export-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.sc-btn { font: inherit; font-size: 13.5px; font-weight: 700; line-height: 1.5; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.sc-btn:hover { border-color: var(--accent); color: var(--accent-text); }
+.sc-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.sc-btn.primary:hover { filter: brightness(1.06); color: var(--accent-ink); }
+.sc-btn:disabled { opacity: .45; cursor: not-allowed; }
+.sc-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sc-method { border: 1px solid var(--line-soft); border-radius: 10px; padding: 14px 16px; background: var(--surface-soft); min-width: 0; }
+.sc-method h3 { margin: 0 0 4px; font-size: 14px; letter-spacing: -.2px; line-height: 1.5; color: var(--ink); }
+.sc-method p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--muted); }
+.sc-formula { font-family: var(--sc-mono); font-size: 12.5px; line-height: 1.6; display: block; margin-top: 7px; color: var(--ink-2); background: var(--surface-alt); border-radius: 6px; padding: 8px 10px; overflow-x: auto; white-space: nowrap; }
+.sc-list { font-size: 13px; line-height: 1.8; color: var(--muted); margin: 10px 0 0; padding-left: 18px; }
+.sc-list li { margin: 5px 0; }
+.sc-muted { font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+@media (max-width: 980px) {
+  .sc-layout { grid-template-columns: 1fr; }
+  .sc-methods { grid-template-columns: 1fr; }
+}
+@media (max-width: 740px) {
+  .sc-main { padding: 0 18px 56px; }
+  .sc-hero { padding: 32px 22px; }
+  .sc-hero .hub-title { font-size: 29px; letter-spacing: -1px; }
+  .sc-hero .hub-lead { font-size: 15px; }
+  .sc-card { padding: 18px 16px; }
+  .sc-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sc-verdict-value { font-size: 25px; }
+  .sc-verdict-chips { align-items: flex-start; }
+  .sc-badge { white-space: normal; }
+}
+@media (max-width: 480px) {
+  .sc-grid2 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<header class="doc-header">
+  <a class="doc-brand" href="/">River <span>Studio</span></a>
+  <nav class="site-nav" aria-label="사이트 메뉴">
+    <a href="/">River Studio</a>
+    <a href="/ortho/">정사영상 배치</a>
+    <a href="/flood-calc/">홍수량 산정</a>
+    <a href="/cn-calc/">CN 자동 산정</a>
+    <a href="/section-calc/" aria-current="page">횡단면 수리계산</a>
+    <a href="/guides/">실무 가이드</a>
+  </nav>
+</header>
+
+<main class="sc-main">
+  <div class="sc-crumb"><a href="/">홈</a> / 횡단면 수리계산</div>
+
+  <section class="hub-hero sc-hero" aria-labelledby="scTitle">
+    <div class="hub-eyebrow">RIVER STUDIO / CROSS-SECTION HYDRAULICS</div>
+    <h1 class="hub-title" id="scTitle">🌊 횡단면 <span>수리계산기</span></h1>
+    <p class="hub-lead">측량 횡단 좌표(<code>거리 X, 표고 EL</code>)를 붙여넣으면 Manning 등류수위와 한계수심·평균유속·Froude 수·평균소류력을 계산하고, <code>KDS 51 50 05</code> 하천제방 여유고 기준으로 좌·우안 제방의 적부를 판정합니다. 복단면은 소구간 분할법(Lotter / HEC-RAS)과 Einstein-Horton 합성조도를 함께 비교합니다.</p>
+    <ul class="hub-points">
+      <li>엑셀 좌표 붙여넣기 (탭·쉼표·공백 자동 파싱)</li>
+      <li>소구간 분할법 vs Einstein-Horton 합성조도 비교</li>
+      <li>KDS 51 50 05 표 4.1-1 여유고 적부 판정</li>
+      <li>실시간 SVG 단면도 · AutoCAD DXF · CSV 내보내기</li>
+    </ul>
+    <div class="hub-actions">
+      <a class="hub-btn primary" href="#calc">계산 입력으로 이동 <span aria-hidden="true">↓</span></a>
+      <a class="hub-btn ghost" href="#standard">적용 기준 보기</a>
+    </div>
+  </section>
+
+  <section class="hub-section" id="calc" aria-label="입력 및 계산 결과">
+    <div class="sc-layout">
+
+      <aside class="sc-card" aria-labelledby="inputTitle">
+        <div class="sc-card-head">
+          <div>
+            <span class="kicker">INPUT</span>
+            <h2 id="inputTitle">입력 조건</h2>
+          </div>
+          <button type="button" class="sc-mini-btn" id="resetBtn">기본 예시 복원</button>
+        </div>
+
+        <label class="sc-label" for="coordInput">측량 횡단 좌표 <span style="font-weight:500;color:var(--faint)">(거리 X, 표고 EL)</span></label>
+        <textarea class="sc-textarea" id="coordInput" rows="12" spellcheck="false" autocomplete="off" aria-describedby="parseStatus coordHint">-72.00 6.50
+-68.00 6.70
+-60.00 3.60
+-48.00 3.50
+-36.00 3.62
+-24.00 3.48
+-14.00 3.55
+-10.00 3.20
+-8.00 1.20
+-6.00 -0.40
+-3.00 -1.10
+2.00 -1.25
+6.00 -0.70
+9.00 1.00
+10.00 3.10
+14.00 3.45
+26.00 3.58
+38.00 3.50
+48.00 3.62
+56.00 3.55
+64.00 7.35
+68.00 7.40
+72.00 7.00</textarea>
+        <div class="sc-chip-row">
+          <button type="button" class="sc-chip-btn" id="sampleCompound">복단면 자연하천 예시</button>
+          <button type="button" class="sc-chip-btn" id="sampleTrap">사다리꼴 소하천 예시</button>
+        </div>
+        <p class="sc-hint" id="coordHint">엑셀에서 두 열(거리, 표고)을 복사해 붙여넣으세요. 탭·쉼표·공백을 자동 구분하고 X 기준으로 정렬합니다. 헤더·주석(#) 줄은 무시합니다.</p>
+        <p class="sc-parse" id="parseStatus" role="status" aria-live="polite"></p>
+
+        <div class="sc-divider"></div>
+
+        <div class="sc-grid2">
+          <div class="sc-field">
+            <label for="xlInput">좌안 경계 X_L (m)</label>
+            <input type="text" id="xlInput" inputmode="decimal" value="-10" autocomplete="off">
+          </div>
+          <div class="sc-field">
+            <label for="xrInput">우안 경계 X_R (m)</label>
+            <input type="text" id="xrInput" inputmode="decimal" value="10" autocomplete="off">
+          </div>
+          <div class="sc-field">
+            <label for="nLInput">좌안 고수부지 n_L</label>
+            <input type="text" id="nLInput" inputmode="decimal" value="0.040" autocomplete="off">
+          </div>
+          <div class="sc-field">
+            <label for="nCInput">저수로 n_C</label>
+            <input type="text" id="nCInput" inputmode="decimal" value="0.030" autocomplete="off">
+          </div>
+          <div class="sc-field">
+            <label for="nRInput">우안 고수부지 n_R</label>
+            <input type="text" id="nRInput" inputmode="decimal" value="0.040" autocomplete="off">
+          </div>
+          <div class="sc-field">
+            <label for="slopeInput">하상경사 S</label>
+            <input type="text" id="slopeInput" inputmode="decimal" value="1/1000" placeholder="1/1000 또는 0.001" autocomplete="off">
+          </div>
+          <div class="sc-field">
+            <label for="qInput">계획홍수량 Q (m³/s)</label>
+            <input type="text" id="qInput" inputmode="decimal" value="700" autocomplete="off">
+          </div>
+          <div class="sc-field">
+            <label for="stepSelect">수위표 간격 (m)</label>
+            <select id="stepSelect">
+              <option value="0.2">0.2 m</option>
+              <option value="0.5" selected>0.5 m</option>
+              <option value="1.0">1.0 m</option>
+            </select>
+          </div>
+          <div class="sc-field sc-full">
+            <label>복단면 유량 산정 방법</label>
+            <div class="sc-seg" role="radiogroup" aria-label="합성조도 방법">
+              <label><input type="radio" name="method" value="lotter" checked><span>소구간 분할법<br>(Lotter / HEC-RAS)</span></label>
+              <label><input type="radio" name="method" value="eh"><span>Einstein-Horton<br>합성조도</span></label>
+            </div>
+          </div>
+        </div>
+        <p class="sc-hint">하상경사는 <code>1/1000</code>, <code>0.001</code>, <code>0.1%</code> 형식을 모두 인식합니다. 계산과 내보내기는 브라우저에서만 처리되며 입력 자료를 서버로 전송하지 않습니다.</p>
+      </aside>
+
+      <section class="sc-card" aria-labelledby="resultTitle">
+        <div class="sc-card-head">
+          <div>
+            <span class="kicker">RESULT</span>
+            <h2 id="resultTitle">수리 검토 결과</h2>
+          </div>
+          <span class="sc-badge neutral" id="methodBadge">소구간 분할법 (Lotter / HEC-RAS)</span>
+        </div>
+
+        <div id="resultErrors" hidden>
+          <ul class="sc-errors" id="errorList"></ul>
+        </div>
+
+        <div id="resultContent">
+          <div class="sc-verdict" id="verdictBox">
+            <div>
+              <div class="sc-verdict-label">등류수위 H₀ (계획홍수량 기준)</div>
+              <div class="sc-verdict-value" id="h0Value">—</div>
+              <div class="sc-verdict-sub" id="h0Sub">—</div>
+            </div>
+            <div class="sc-verdict-chips" id="verdictChips"></div>
+          </div>
+
+          <div class="sc-kpis" id="kpiGrid"></div>
+
+          <ul class="sc-warnings" id="warningList" hidden></ul>
+
+          <div class="sc-sub">제방 여유고 적부 판정 <small id="leveeRuleNote">KDS 51 50 05 표 4.1-1</small></div>
+          <div class="sc-table-wrap">
+            <table class="sc-table" aria-label="제방 여유고 적부 판정">
+              <thead>
+                <tr>
+                  <th scope="col" class="left">위치 (마루 최고점)</th>
+                  <th scope="col">실제 마루표고 EL (m)</th>
+                  <th scope="col">필요 마루표고 EL (m)</th>
+                  <th scope="col">여유(+) / 부족(−) (m)</th>
+                  <th scope="col">판정</th>
+                </tr>
+              </thead>
+              <tbody id="leveeBody"></tbody>
+            </table>
+          </div>
+          <p class="sc-caption">필요 마루표고 = 등류수위 H₀ + 여유고(KDS 51 50 05 4.1.2·4.1.3). 실제 마루표고는 좌안(X ≤ X_L)·우안(X ≥ X_R) 영역의 최고점 EL입니다. 파랑고·제내지 여건 등에 따른 완화/가중은 별도 검토가 필요합니다.</p>
+
+          <div class="sc-sub">합성조도 방법 비교 <small id="methodCompareNote"></small></div>
+          <div class="sc-table-wrap">
+            <table class="sc-table" aria-label="합성조도 방법 비교">
+              <thead>
+                <tr>
+                  <th scope="col" class="left">방법</th>
+                  <th scope="col">등가 조도계수 n_eq</th>
+                  <th scope="col">방법별 등류수위 H₀ (EL m)</th>
+                  <th scope="col">선택 H₀에서 유량 (m³/s)</th>
+                </tr>
+              </thead>
+              <tbody id="methodBody"></tbody>
+            </table>
+          </div>
+          <p class="sc-caption" id="methodCaption"></p>
+
+          <div class="sc-sub">구간별 수리특성 (등류수위 H₀) <small>K_i·Q_i는 소구간 분할법 기준</small></div>
+          <div class="sc-table-wrap">
+            <table class="sc-table" aria-label="구간별 수리특성">
+              <thead>
+                <tr>
+                  <th scope="col" class="left">구간</th>
+                  <th scope="col">n_i</th>
+                  <th scope="col">A_i (m²)</th>
+                  <th scope="col">P_i (m)</th>
+                  <th scope="col">R_i (m)</th>
+                  <th scope="col">K_i</th>
+                  <th scope="col">Q_i (m³/s)</th>
+                  <th scope="col">V_i (m/s)</th>
+                </tr>
+              </thead>
+              <tbody id="zoneBody"></tbody>
+            </table>
+          </div>
+          <p class="sc-caption" id="zoneCaption"></p>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <section class="hub-section" id="diagram" aria-labelledby="diagramTitle">
+    <div class="sc-card">
+      <div class="sc-card-head">
+        <div>
+          <span class="kicker">CROSS SECTION</span>
+          <h2 id="diagramTitle">실시간 횡단면도</h2>
+        </div>
+        <div class="sc-legend" aria-label="범례">
+          <span><i class="sc-key ground"></i>지반선</span>
+          <span><i class="sc-key fill"></i>수면 아래</span>
+          <span><i class="sc-key water"></i>등류수위 H₀</span>
+          <span><i class="sc-key crit"></i>한계수위 H_c</span>
+          <span><i class="sc-key req"></i>필요 제방 마루</span>
+          <span><i class="sc-key bnd"></i>고수부지 경계 X_L·X_R</span>
+        </div>
+      </div>
+      <div class="sc-diagram-wrap" id="diagramWrap">
+        <svg id="sectionSvg" role="img" aria-label="하천 횡단면도 (지반선·수위·필요 제방 마루)" viewBox="0 0 1000 470" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="sc-tip" id="diagramTip" hidden></div>
+      </div>
+      <p class="sc-hint" id="diagramHint">마우스를 단면도 위에서 움직이면 커서 높이(EL)의 유수단면적·유량·Froude 수를 보여줍니다(점선은 선택한 계산 방법 기준). 세로축은 가로축 대비 최대 4배 과장해 표시합니다.</p>
+    </div>
+  </section>
+
+  <section class="hub-section" id="table" aria-labelledby="tableTitle">
+    <div class="sc-card">
+      <div class="sc-card-head">
+        <div>
+          <span class="kicker">STAGE TABLE &amp; EXPORT</span>
+          <h2 id="tableTitle">수위별 수리특성표</h2>
+        </div>
+        <span class="sc-badge neutral" id="tableMetaBadge">—</span>
+      </div>
+      <div class="sc-table-wrap sc-table-scroll" tabindex="0">
+        <table class="sc-table" aria-label="수위별 수리특성표">
+          <thead>
+            <tr>
+              <th scope="col" class="left">EL (m)</th>
+              <th scope="col">A (m²)</th>
+              <th scope="col">P (m)</th>
+              <th scope="col">R (m)</th>
+              <th scope="col">B (m)</th>
+              <th scope="col">V (m/s)</th>
+              <th scope="col">Q (m³/s)</th>
+              <th scope="col">Fr</th>
+            </tr>
+          </thead>
+          <tbody id="stageBody"></tbody>
+        </table>
+      </div>
+      <p class="sc-caption" id="tableCaption"></p>
+      <div class="sc-export-row">
+        <button type="button" class="sc-btn primary" id="csvBtn">CSV 계산표 내려받기</button>
+        <button type="button" class="sc-btn" id="dxfBtn">AutoCAD DXF 내려받기</button>
+      </div>
+      <p class="sc-hint">CSV: UTF-8 BOM, 검토 요약 + 구간별 특성 + 수위별 수리특성표.<br>DXF: R12 호환 ASCII(1단위 = 1 m), 레이어 <code>SECTION_GROUND</code> · <code>WATER_LEVEL</code> · <code>CRITICAL_LEVEL</code> · <code>LEVEE_REQ</code> · <code>TEXT</code>. 한글 대신 영문 라벨을 사용합니다.</p>
+    </div>
+  </section>
+
+  <section class="hub-section" id="standard" aria-labelledby="standardTitle">
+    <div class="section-head">
+      <div>
+        <span class="kicker">STANDARD &amp; METHOD</span>
+        <h2 id="standardTitle">적용 기준과 계산 방법</h2>
+        <p class="section-desc">제방 여유고는 국토교통부 국가건설기준 <strong>KDS 51 50 05 : 2018 하천제방</strong> 표 4.1-1을 적용했습니다. 수리 계산식과 가정은 아래와 같습니다.</p>
+      </div>
+    </div>
+
+    <div class="sc-card">
+      <h3 style="margin:0 0 6px;font-size:17px;letter-spacing:-.3px;color:var(--ink)">KDS 51 50 05 하천제방 — 계획홍수량에 따른 여유고 (표 4.1-1)</h3>
+      <div class="sc-table-wrap" style="margin-top:10px">
+        <table class="sc-table sc-std-table" aria-label="KDS 51 50 05 계획홍수량에 따른 여유고">
+          <thead>
+            <tr>
+              <th scope="col" class="left">계획홍수량 (m³/s)</th>
+              <th scope="col">여유고 (m)</th>
+              <th scope="col" class="left">비고</th>
+            </tr>
+          </thead>
+          <tbody id="kdsTableBody">
+            <tr data-min="0" data-max="200"><td class="left">200 미만 <span class="sc-tag h0 sc-now-tag" hidden>현재 Q</span></td><td>0.6 이상</td><td class="left">Q ≤ 50 m³/s이고 제방고 ≤ 1.0 m이면 0.3 m 이상 확보(4.1.3(6)②)</td></tr>
+            <tr data-min="200" data-max="500"><td class="left">200 이상 ~ 500 미만 <span class="sc-tag h0 sc-now-tag" hidden>현재 Q</span></td><td>0.8 이상</td><td class="left"></td></tr>
+            <tr data-min="500" data-max="2000"><td class="left">500 이상 ~ 2,000 미만 <span class="sc-tag h0 sc-now-tag" hidden>현재 Q</span></td><td>1.0 이상</td><td class="left">굴입하도에서 Q ≥ 500 m³/s이면 1.0 m 이상 확보(4.1.3(6)①)</td></tr>
+            <tr data-min="2000" data-max="5000"><td class="left">2,000 이상 ~ 5,000 미만 <span class="sc-tag h0 sc-now-tag" hidden>현재 Q</span></td><td>1.2 이상</td><td class="left"></td></tr>
+            <tr data-min="5000" data-max="10000"><td class="left">5,000 이상 ~ 10,000 미만 <span class="sc-tag h0 sc-now-tag" hidden>현재 Q</span></td><td>1.5 이상</td><td class="left"></td></tr>
+            <tr data-min="10000" data-max="Infinity"><td class="left">10,000 이상 <span class="sc-tag h0 sc-now-tag" hidden>현재 Q</span></td><td>2.0 이상</td><td class="left"></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="sc-list">
+        <li><strong>제방고</strong>: 제방고는 계획홍수위에 여유고를 더한 높이 이상으로 합니다(KDS 51 50 05 4.1.2(1)). 이 도구는 등류수위 H₀를 계획홍수위로 두고 <strong>필요 마루표고 = H₀ + 여유고</strong>를 계산합니다.</li>
+        <li>표 4.1-1의 여유고는 <strong>일반하도에서의 최저치</strong>입니다. 실제 여유고는 하천·제방의 중요도, 제내지 상황, 주변 접속도로, 사회·경제적 여건 등을 고려해 결정하여야 합니다(4.1.3(2)).</li>
+        <li><strong>파랑고</strong>가 여유고보다 높은 경우에는 파랑고를 여유고로 합니다(4.1.3(4)).</li>
+        <li>제방에 인접한 <strong>제내지가 계획홍수위보다 높거나</strong> 지형적 여건 등으로 치수에 지장이 없다고 인정되는 경우에는 여유고를 완화할 수 있습니다(4.1.3(5)).</li>
+        <li><strong>예외규정</strong>(4.1.3(6)): 굴입하도에서 계획홍수량이 500 m³/s 이상이면 1.0 m 이상 확보. 계획홍수량이 50 m³/s 이하이고 제방고가 1.0 m 이하인 하천에서는 0.3 m 이상 확보.</li>
+      </ul>
+      <p class="doc-source" style="margin-top:16px">출처: 국토교통부 국가건설기준센터(KCSC) 『KDS 51 50 05 : 2018 하천제방』 4.1.2·4.1.3 표 4.1-1. 2025.12.30. 개정된 하천설계기준(기후에너지환경부고시 제2025-74호) 별지에도 같은 여유고 표가 수록되어 있습니다. <a href="https://law.go.kr/LSW/admRulLsInfoP.do?admRulSeq=2100000270222" target="_blank" rel="noopener">국가법령정보센터 하천설계기준 ↗</a></p>
+    </div>
+
+    <div class="sc-card" style="margin-top:14px">
+      <h3 style="margin:0 0 10px;font-size:17px;letter-spacing:-.3px;color:var(--ink)">수리 계산식</h3>
+      <div class="sc-methods">
+        <div class="sc-method">
+          <h3>Manning 등류 (구간별)</h3>
+          <p>정상·등류 가정에서 수력반경 R = A / P, 평균유속 V = Q / A로 계산합니다.</p>
+          <span class="sc-formula">Q = (1/n) · A · R^(2/3) · S^(1/2)</span>
+        </div>
+        <div class="sc-method">
+          <h3>소구간 분할법 (Lotter / HEC-RAS 방식)</h3>
+          <p>좌안 고수부지(X ≤ X_L) · 저수로(X_L &lt; X &lt; X_R) · 우안 고수부지(X ≥ X_R)로 나누어 구간별 수력반경으로 유량을 합산합니다. 구간 윤변 P_i는 구간 안의 지반 경계만 포함하고 수직 분할면은 제외합니다.</p>
+          <span class="sc-formula">K_i = (1/n_i) · A_i · R_i^(2/3),  Q = Σ K_i · S^(1/2)</span>
+        </div>
+        <div class="sc-method">
+          <h3>Einstein-Horton 합성조도</h3>
+          <p>구간 윤변 P_i로 가중한 합성조도계수 n_e를 구해 총단면을 하나의 수로로 환산합니다.</p>
+          <span class="sc-formula">n_e = ( Σ P_i · n_i^1.5 / Σ P_i )^(2/3)</span>
+          <span class="sc-formula">Q = (1/n_e) · A · R^(2/3) · S^(1/2)</span>
+        </div>
+        <div class="sc-method">
+          <h3>한계수심 · Froude 수</h3>
+          <p>총 유수단면적 A와 총 수면폭 B로 Froude 수를 정의하고, Fr = 1이 되는 수위를 한계수위 H_c로 이분법(스캔+이분)으로 찾습니다.</p>
+          <span class="sc-formula">Fr = V / √(g·A/B) = Q·√B / √(g·A³)</span>
+          <span class="sc-formula">Fr = 1  ⇔  Q²·B / (g·A³) = 1</span>
+        </div>
+        <div class="sc-method">
+          <h3>평균소류력</h3>
+          <p>등류수위에서의 총 수력반경 R과 하상경사 S로 평균소류력을 계산합니다.</p>
+          <span class="sc-formula">τ = γ · R · S,  γ = 9.81 kN/m³ (9810 N/m³)</span>
+        </div>
+        <div class="sc-method">
+          <h3>제방 적부 판정</h3>
+          <p>좌안·우안 영역의 최고점 EL을 실제 제방 마루표고로 보고 필요 마루표고와 비교합니다.</p>
+          <span class="sc-formula">필요 마루표고 = H₀ + 여유고</span>
+          <span class="sc-formula">여유(+) / 부족(−) = 실제 마루표고 − 필요 마루표고</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sc-card" style="margin-top:14px">
+      <h3 style="margin:0 0 6px;font-size:17px;letter-spacing:-.3px;color:var(--ink)">계산 가정과 한계</h3>
+      <ul class="sc-list">
+        <li>정상·등류(steady uniform flow) 가정입니다. 하도 내 교각·보·암거 등 구조물에 의한 국부손실, 바닥(backwater) 영향은 별도 검토가 필요합니다.</li>
+        <li>입력 좌표는 <strong>거리 X 오름차순</strong>의 지반선으로 처리합니다. 같은 X에 표고가 다른 점은 수직벽으로 해석하며, 중복된 같은 좌표점은 하나로 합칩니다.</li>
+        <li>조도계수 n은 구간별 값(n_L, n_C, n_R)을 입력합니다. 실제 식생·하상재료·계절 변화에 따른 n 산정은 현장 검토가 필요합니다.</li>
+        <li>복단면의 한계수심·Froude 수는 총 유수단면적 A와 총 수면폭 B를 사용한 근사 정의입니다. 등류수위 H₀는 선택한 합성조도 방법으로 설계홍수량 Q가 되는 수위입니다.</li>
+        <li>Einstein-Horton 합성조도는 고수부지가 잠기며 조도계수 n_e가 커져 수위-유량 곡선이 일시적으로 완만해질 수 있으므로, 가장 높은 수위의 해를 채택합니다.</li>
+        <li>제방 마루표고는 좌안(X ≤ X_L)·우안(X ≥ X_R) 영역의 최고점 EL을 사용합니다. 둑마루 폭·포장층·제내지반고·파랑고는 별도 기준으로 확인하세요.</li>
+        <li>계산 결과는 입력 단면과 위 가정에 따른 <strong>검토용 값</strong>이며, 인허가·설계 성과의 검증을 대신하지 않습니다.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="doc-footer">
+  <strong>River Studio</strong>
+  <p>수자원·토목 설계 실무자를 위한 브라우저 기반 실무 툴킷</p>
+  <nav class="site-nav" aria-label="사이트 메뉴">
+    <a href="/">River Studio</a>
+    <a href="/ortho/">정사영상 배치</a>
+    <a href="/flood-calc/">홍수량 산정</a>
+    <a href="/cn-calc/">CN 자동 산정</a>
+    <a href="/section-calc/" aria-current="page">횡단면 수리계산</a>
+    <a href="/guides/">실무 가이드</a>
+  </nav>
+  <nav class="footer-links" aria-label="사이트 안내">
+    <a href="/about.html">서비스 소개</a>
+    <a href="/help.html">문제 해결</a>
+    <a href="/contact.html">문의</a>
+    <a href="/privacy.html">개인정보처리방침</a>
+    <a href="/terms.html">이용 안내 및 한계</a>
+  </nav>
+  <p>본 사이트는 국토지리정보원·국토정보플랫폼·환경부·Autodesk의 공식 서비스가 아닌 비공식 독립 도구입니다. 문의: <a href="mailto:penncom3@naver.com">penncom3@naver.com</a></p>
+</footer>
+
+<script src="./engine.js"></script>
+<script>
+(function () {
+  'use strict';
+  var S = window.SectionCalcEngine;
+  if (!S) { return; }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var lastResult = null;
+  var svgView = null;
+
+  var SAMPLES = {
+    compound: {
+      coord: [
+        '-72.00 6.50', '-68.00 6.70', '-60.00 3.60', '-48.00 3.50', '-36.00 3.62',
+        '-24.00 3.48', '-14.00 3.55', '-10.00 3.20', '-8.00 1.20', '-6.00 -0.40',
+        '-3.00 -1.10', '2.00 -1.25', '6.00 -0.70', '9.00 1.00', '10.00 3.10',
+        '14.00 3.45', '26.00 3.58', '38.00 3.50', '48.00 3.62', '56.00 3.55',
+        '64.00 7.35', '68.00 7.40', '72.00 7.00'
+      ].join('\n'),
+      xl: '-10', xr: '10', nL: '0.040', nC: '0.030', nR: '0.040',
+      slope: '1/1000', q: '700', method: 'lotter', step: '0.5'
+    },
+    trap: {
+      coord: [
+        '-15.00 3.80', '-11.00 3.80', '-9.00 3.00', '-3.00 0.00',
+        '3.00 0.00', '9.00 3.00', '11.00 3.80', '15.00 3.80'
+      ].join('\n'),
+      xl: '-9', xr: '9', nL: '0.040', nC: '0.030', nR: '0.040',
+      slope: '1/200', q: '30', method: 'lotter', step: '0.5'
+    }
+  };
+
+  function nf(v, d) {
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    var s = Math.abs(Number(v)).toFixed(d);
+    var parts = s.split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (Number(v) < 0 && Number(s) !== 0 ? '-' : '') + parts.join('.');
+  }
+  function nfSig(v, d) {
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    var n = Math.round(Number(v) * Math.pow(10, d)) / Math.pow(10, d);
+    var s = String(n);
+    if (s.indexOf('e') >= 0) s = n.toFixed(d);
+    var sign = s.charAt(0) === '-' ? '-' : '';
+    var abs = sign ? s.slice(1) : s;
+    var parts = abs.split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return sign + parts.join('.');
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function readInputs() {
+    var method = 'lotter';
+    var radios = document.querySelectorAll('input[name="method"]');
+    for (var i = 0; i < radios.length; i++) if (radios[i].checked) method = radios[i].value;
+    return {
+      coordText: $('coordInput').value,
+      xl: $('xlInput').value,
+      xr: $('xrInput').value,
+      nL: $('nLInput').value,
+      nC: $('nCInput').value,
+      nR: $('nRInput').value,
+      slopeText: $('slopeInput').value,
+      q: $('qInput').value,
+      method: method,
+      step: parseFloat($('stepSelect').value) || 0.5
+    };
+  }
+
+  function loadSample(key) {
+    var s = SAMPLES[key] || SAMPLES.compound;
+    $('coordInput').value = s.coord;
+    $('xlInput').value = s.xl;
+    $('xrInput').value = s.xr;
+    $('nLInput').value = s.nL;
+    $('nCInput').value = s.nC;
+    $('nRInput').value = s.nR;
+    $('slopeInput').value = s.slope;
+    $('qInput').value = s.q;
+    $('stepSelect').value = s.step;
+    var radios = document.querySelectorAll('input[name="method"]');
+    for (var i = 0; i < radios.length; i++) radios[i].checked = (radios[i].value === s.method);
+    recalc();
+  }
+
+  /* ------------------------------------------------------------ parse status */
+
+  function updateParseStatus(inp, res) {
+    var el = $('parseStatus');
+    var pc = S.parseCoords(inp.coordText);
+    el.classList.remove('is-ok', 'is-error');
+    if (!pc.ok) {
+      el.textContent = '⚠ ' + pc.errors[0];
+      el.classList.add('is-error');
+      return;
+    }
+    el.classList.add('is-ok');
+    var skipped = (pc.warnings && pc.warnings.length) ? ' · 비숫자 줄 ' + pc.warnings.length + '개 무시' : '';
+    el.textContent = '📍 ' + pc.points.length + '개 점 · X ' + nf(pc.xMin, 2) + ' ~ ' + nf(pc.xMax, 2) +
+      ' m · EL ' + nf(pc.zMin, 2) + ' ~ ' + nf(pc.zMax, 2) + ' m' + skipped;
+  }
+
+  /* ------------------------------------------------------------- result UI */
+
+  function verdictChip(sideName, sd) {
+    if (!sd || !sd.exists) return '<span class="sc-badge neutral">' + sideName + ' 영역 없음</span>';
+    if (sd.ok === null) return '<span class="sc-badge neutral">' + sideName + ' 판정 불가</span>';
+    if (sd.ok) return '<span class="sc-badge ok">' + sideName + ' 적합 · 여유 +' + nf(sd.margin, 3) + ' m</span>';
+    return '<span class="sc-badge bad">' + sideName + ' 부족 · ' + nf(-sd.margin, 3) + ' m 부족</span>';
+  }
+
+  function renderResults(res, inp) {
+    $('resultErrors').hidden = true;
+    $('resultContent').hidden = false;
+    $('csvBtn').disabled = false;
+    $('dxfBtn').disabled = false;
+
+    $('methodBadge').textContent = res.inputs.methodLabel;
+    $('methodBadge').className = 'sc-badge neutral';
+
+    // verdict
+    var vb = $('verdictBox');
+    vb.className = 'sc-verdict' + (res.normal.H0 === null ? ' is-bad' : '');
+    if (res.normal.H0 === null) {
+      $('h0Value').textContent = '등류수위 산정 불가';
+      $('h0Sub').textContent = '설계홍수량 Q = ' + nf(res.inputs.Q, 2) + ' m³/s가 입력 단면의 통수능력(최고 지반고 EL ' +
+        nf(res.geom.zMax, 2) + ' m에서 Qmax = ' + nf(res.normal.lotter.Qmax !== null ? Math.max(res.normal.lotter.Qmax || 0, (res.normal.eh && res.normal.eh.Qmax) || 0) : 0, 2) +
+        ' m³/s)을 초과합니다. 단면 확장·제방 증고를 검토하세요.';
+    } else {
+      $('h0Value').innerHTML = 'EL ' + nf(res.normal.H0, 3) + ' <small>m</small>';
+      $('h0Sub').textContent = '필요 제방 마루표고 EL ' + nf(res.levee.requiredEl, 3) + ' m = H₀ + 여유고 ' +
+        nf(res.freeboard.value, 1) + ' m (계획홍수량 ' + res.freeboard.band + ' m³/s)';
+    }
+    $('verdictChips').innerHTML = verdictChip('좌안', res.levee.left) + verdictChip('우안', res.levee.right);
+
+    // KPIs
+    var hyd = res.hyd0;
+    var qSel = hyd ? (res.inputs.method === 'eh' ? hyd.Q_eh : hyd.Q_lotter) : null;
+    var kpi = [];
+    function kpiCard(label, valueHtml, sub) {
+      return '<div class="sc-kpi"><span>' + label + '</span><strong>' + valueHtml + '</strong><em>' + sub + '</em></div>';
+    }
+    if (hyd) {
+      kpi.push(kpiCard('유수단면적 A', nf(hyd.A, 2) + ' <small>m²</small>', '윤변 P ' + nf(hyd.P, 2) + ' m'));
+      kpi.push(kpiCard('수력반경 R', nf(hyd.R, 3) + ' <small>m</small>', 'R = A / P'));
+      kpi.push(kpiCard('수면폭 B', nf(hyd.B, 2) + ' <small>m</small>', '등류수위 수면폭'));
+      kpi.push(kpiCard('평균유속 V', nf(hyd.A > 0 ? qSel / hyd.A : 0, 3) + ' <small>m/s</small>', 'V = Q / A'));
+      kpi.push(kpiCard('Froude 수 Fr', (res.Fr0 !== null ? nf(res.Fr0, 3) : '—'), res.flowState ? res.flowState.label + (res.flowState.en ? ' · ' + res.flowState.en : '') : '—'));
+      kpi.push(kpiCard('한계수위 H_c', res.Hc !== null ? 'EL ' + nf(res.Hc, 3) + ' <small>m</small>' : '—', res.Hc !== null ? 'Fr = 1 조건 (Q²B/gA³ = 1)' : '단면 범위 내 해 없음'));
+      kpi.push(kpiCard('평균소류력 τ', nf(S.GAMMA_W * hyd.R * res.inputs.S, 1) + ' <small>N/m²</small>', 'τ = γ R S (γ = 9.81 kN/m³)'));
+      kpi.push(kpiCard('등가 조도계수 n_e', hyd.n_e !== null ? nf(hyd.n_e, 4) : '—', 'Einstein-Horton · ΣP n^1.5 기준'));
+    } else {
+      kpi.push(kpiCard('유수단면적 A', '—', '단면 범위 내 등류수위 없음'));
+      kpi.push(kpiCard('수력반경 R', '—', '—'));
+      kpi.push(kpiCard('수면폭 B', '—', '—'));
+      kpi.push(kpiCard('평균유속 V', '—', '—'));
+      kpi.push(kpiCard('Froude 수 Fr', '—', '—'));
+      kpi.push(kpiCard('한계수위 H_c', res.Hc !== null ? 'EL ' + nf(res.Hc, 3) + ' <small>m</small>' : '—', res.Hc !== null ? 'Fr = 1 조건' : '단면 범위 내 해 없음'));
+      kpi.push(kpiCard('평균소류력 τ', '—', 'τ = γ R S'));
+      kpi.push(kpiCard('등가 조도계수 n_e', '—', 'Einstein-Horton'));
+    }
+    $('kpiGrid').innerHTML = kpi.join('');
+
+    // warnings
+    var wl = $('warningList');
+    if (res.warnings && res.warnings.length) {
+      wl.hidden = false;
+      wl.innerHTML = res.warnings.map(function (w) { return '<li>' + escapeHtml(w) + '</li>'; }).join('');
+    } else {
+      wl.hidden = true;
+      wl.innerHTML = '';
+    }
+
+    // levee table
+    var lp = [];
+    function leveeRow(name, sd, xBound, sideLbl) {
+      if (!sd || !sd.exists) {
+        return '<tr><td class="left">' + name + ' (' + sideLbl + ')</td><td>—</td><td>' + (res.levee.requiredEl !== null ? nf(res.levee.requiredEl, 3) : '—') + '</td><td>—</td><td><span class="sc-badge neutral">영역 없음</span></td></tr>';
+      }
+      var need = res.levee.requiredEl !== null ? nf(res.levee.requiredEl, 3) : '—';
+      var marginTxt = sd.margin !== null ? (sd.margin >= 0 ? '+' : '−') + nf(Math.abs(sd.margin), 3) : '—';
+      var cls = sd.ok === true ? 'cell-ok' : (sd.ok === false ? 'cell-bad' : '');
+      var badge = sd.ok === true ? '<span class="sc-badge ok">적합</span>' : (sd.ok === false ? '<span class="sc-badge bad">부족</span>' : '<span class="sc-badge neutral">판정 불가</span>');
+      return '<tr><td class="left">' + name + ' <span style="color:var(--faint);font-weight:500">(' + xBound + ', 최고점 X = ' + nf(sd.crestX, 2) + ' m)</span></td>' +
+        '<td>' + nf(sd.crestEl, 3) + '</td><td>' + need + '</td><td class="' + cls + '">' + marginTxt + '</td><td>' + badge + '</td></tr>';
+    }
+    lp.push(leveeRow('좌안 제방', res.levee.left, 'X ≤ ' + nf(res.inputs.xl, 2) + ' m', '좌안'));
+    lp.push(leveeRow('우안 제방', res.levee.right, 'X ≥ ' + nf(res.inputs.xr, 2) + ' m', '우안'));
+    $('leveeBody').innerHTML = lp.join('');
+    $('leveeRuleNote').textContent = res.freeboard
+      ? ('Q = ' + nf(res.inputs.Q, 2) + ' m³/s → ' + res.freeboard.band + ' → 여유고 ' + nf(res.freeboard.value, 1) + ' m 이상 (KDS 51 50 05 표 4.1-1)')
+      : 'KDS 51 50 05 표 4.1-1';
+
+    // method comparison
+    var mb = [];
+    var selL = res.inputs.method === 'lotter';
+    function selTag(isSel) { return isSel ? ' <span class="sc-tag h0">적용</span>' : ''; }
+    mb.push('<tr><td class="left">소구간 분할법 (Lotter / HEC-RAS)' + selTag(selL) + '</td><td>구간별 n 적용</td><td>' +
+      (res.comparison.H0_lotter !== null ? nf(res.comparison.H0_lotter, 3) : '산정 불가') + '</td><td>' +
+      (res.comparison.Q_lotter_at_H0 !== null ? nf(res.comparison.Q_lotter_at_H0, 2) : '—') + '</td></tr>');
+    mb.push('<tr><td class="left">Einstein-Horton 합성조도' + selTag(!selL) + '</td><td>' +
+      (res.comparison.n_e !== null ? nf(res.comparison.n_e, 4) : '—') + '</td><td>' +
+      (res.comparison.H0_eh !== null ? nf(res.comparison.H0_eh, 3) : '산정 불가') + '</td><td>' +
+      (res.comparison.Q_eh_at_H0 !== null ? nf(res.comparison.Q_eh_at_H0, 2) : '—') + '</td></tr>');
+    $('methodBody').innerHTML = mb.join('');
+    if (res.normal.H0 !== null) {
+      var diffTxt = res.comparison.diffPct !== null ? ((res.comparison.diffPct >= 0 ? '+' : '') + nf(res.comparison.diffPct, 2) + '%') : '—';
+      var hDiff = (res.comparison.H0_eh !== null && res.comparison.H0_lotter !== null) ? nf(res.comparison.H0_eh - res.comparison.H0_lotter, 3) + ' m' : '—';
+      $('methodCompareNote').textContent = '선택 H₀ = EL ' + nf(res.normal.H0, 3) + ' m';
+      $('methodCaption').textContent = '방법별 등류수위는 각 방법으로 Q = ' + nf(res.inputs.Q, 2) + ' m³/s가 되는 수위입니다. 선택한 등류수위(EL ' +
+        nf(res.normal.H0, 3) + ' m)에서 두 방법의 유량 차이는 ' + diffTxt + ', 두 방법의 등류수위 차이는 H0(EH) − H0(분할법) = ' + hDiff + ' 입니다. 제방 적부 판정에는 선택한 방법(‘적용’)의 등류수위를 사용했습니다.';
+    } else {
+      $('methodCompareNote').textContent = '등류수위 산정 불가';
+      $('methodCaption').textContent = '설계홍수량이 입력 단면의 최고 지반고에서의 통수능력을 초과하여 등류수위를 구할 수 없습니다.';
+    }
+
+    // zone table
+    if (hyd) {
+      var zr = hyd.zones.map(function (z) {
+        return '<tr><td class="left">' + z.label + '</td><td>' + nf(z.n, 4) + '</td><td>' + nf(z.A, 2) + '</td><td>' +
+          nf(z.P, 2) + '</td><td>' + nf(z.R, 3) + '</td><td>' + nf(z.K, 2) + '</td><td>' + nf(z.Q, 2) + '</td><td>' + nf(z.V, 3) + '</td></tr>';
+      });
+      zr.push('<tr class="is-total"><td class="left">합계 (총단면)</td><td>—</td><td>' + nf(hyd.A, 2) + '</td><td>' + nf(hyd.P, 2) +
+        '</td><td>' + nf(hyd.R, 3) + '</td><td>' + nf(hyd.sumK, 2) + '</td><td>' + nf(hyd.Q_lotter, 2) + '</td><td>' + nf(hyd.V_lotter, 3) + '</td></tr>');
+      $('zoneBody').innerHTML = zr.join('');
+      $('zoneCaption').textContent = '등류수위 H₀ = EL ' + nf(res.normal.H0, 3) + ' m에서의 구간별 특성입니다. K_i = (1/n_i)·A_i·R_i^(2/3), Q_i = K_i·S^(1/2). Einstein-Horton은 합성조도 n_e로 총단면을 단일 수로로 환산합니다.';
+    } else {
+      $('zoneBody').innerHTML = '<tr><td class="left" colspan="8" style="color:var(--faint)">등류수위가 없어 구간별 특성을 계산할 수 없습니다.</td></tr>';
+      $('zoneCaption').textContent = '';
+    }
+
+    // KDS table highlight
+    var qv = res.inputs.Q;
+    var kdsRows = document.querySelectorAll('#kdsTableBody tr');
+    for (var i = 0; i < kdsRows.length; i++) {
+      var tr = kdsRows[i];
+      var mn = Number(tr.getAttribute('data-min')), mx = Number(tr.getAttribute('data-max'));
+      var cur = qv >= mn && qv < mx;
+      tr.classList.toggle('is-current', cur);
+      var tag = tr.querySelector('.sc-now-tag');
+      if (tag) tag.hidden = !cur;
+    }
+
+    // stage table
+    var rows = res.table.map(function (r) {
+      var cls = (r.tag === 'H0' || r.tag === 'both') ? 'is-h0' : (r.tag === 'Hc' ? 'is-hc' : '');
+      var tagHtml = '';
+      if (r.tag === 'H0') tagHtml = '<span class="sc-tag h0" title="등류수위">H₀</span>';
+      else if (r.tag === 'Hc') tagHtml = '<span class="sc-tag hc" title="한계수위">H_c</span>';
+      else if (r.tag === 'both') tagHtml = '<span class="sc-tag h0" title="등류수위 = 한계수위">H₀ = H_c</span>';
+      return '<tr class="' + cls + '"><td class="left">' + nf(r.el, 3) + tagHtml + '</td><td>' + nf(r.A, 2) + '</td><td>' +
+        nf(r.P, 2) + '</td><td>' + nf(r.R, 3) + '</td><td>' + nf(r.B, 2) + '</td><td>' + nf(r.V, 3) + '</td><td>' +
+        nf(r.Q, 2) + '</td><td>' + nf(r.Fr, 3) + '</td></tr>';
+    });
+    $('stageBody').innerHTML = rows.join('');
+    $('tableMetaBadge').textContent = res.table.length + '개 수위 · 간격 ' + nf(res.inputs.step, 1) + ' m · ' + res.inputs.methodLabel;
+    $('tableCaption').textContent = 'Q·V·Fr은 선택한 방법(' + res.inputs.methodLabel + ') 기준입니다. EL은 표고(절대표고 기준이 아닌 입력 좌표의 표고계), ' +
+      'V = Q/A, Fr = Q·√B / √(g·A³). H₀·H_c 행은 간격과 무관하게 정확한 계산값을 함께 표시합니다.';
+  }
+
+  function renderErrors(errors) {
+    $('resultErrors').hidden = false;
+    $('resultContent').hidden = true;
+    $('errorList').innerHTML = errors.map(function (e) { return '<li>' + escapeHtml(e) + '</li>'; }).join('');
+    $('csvBtn').disabled = true;
+    $('dxfBtn').disabled = true;
+    $('methodBadge').textContent = '입력 오류';
+    $('methodBadge').className = 'sc-badge bad';
+    $('stageBody').innerHTML = '<tr><td class="left" colspan="8" style="color:var(--faint)">입력 오류를 수정하면 수위별 표가 표시됩니다.</td></tr>';
+    $('tableMetaBadge').textContent = '—';
+    $('tableCaption').textContent = '';
+    var kdsRows = document.querySelectorAll('#kdsTableBody tr');
+    for (var i = 0; i < kdsRows.length; i++) {
+      kdsRows[i].classList.remove('is-current');
+      var tag = kdsRows[i].querySelector('.sc-now-tag');
+      if (tag) tag.hidden = true;
+    }
+    renderDiagram(null);
+  }
+
+  /* ---------------------------------------------------------------- SVG */
+
+  function niceStep(span, target) {
+    if (!(span > 0)) return 1;
+    var raw = span / target;
+    var mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+    var norm = raw / mag;
+    var step;
+    if (norm <= 1) step = 1;
+    else if (norm <= 2) step = 2;
+    else if (norm <= 2.5) step = 2.5;
+    else if (norm <= 5) step = 5;
+    else step = 10;
+    return step * mag;
+  }
+
+  function renderDiagram(res) {
+    var svg = $('sectionSvg');
+    var W = 1000, H = 470;
+    svg.innerHTML = '';
+    svgView = null;
+    $('diagramTip').hidden = true;
+    if (!res || !res.ok) {
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      var t = document.createElementNS(SVG_NS, 'text');
+      t.setAttribute('x', W / 2); t.setAttribute('y', H / 2);
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('class', 'sc-svg-label note');
+      t.textContent = '입력 오류를 수정하면 횡단면도가 표시됩니다.';
+      svg.appendChild(t);
+      return;
+    }
+    var g = res.geom;
+    var H0 = res.normal.H0;
+    var Hc = res.Hc;
+    var req = res.levee.requiredEl;
+
+    var zMin = g.zMin;
+    var zTopData = g.zMax;
+    if (H0 !== null && H0 > zTopData) zTopData = H0;
+    if (Hc !== null && Hc > zTopData) zTopData = Hc;
+    if (req !== null && req > zTopData) zTopData = req;
+    var zSpan = Math.max(zTopData - zMin, 1e-6);
+    var yTop = zTopData + zSpan * 0.16;
+    var yBot = zMin - zSpan * 0.06;
+    var padL = 60, padR = 20, padT = 22, padB = 36;
+    var innerW = W - padL - padR, innerH = H - padT - padB;
+    var xSpan = g.xMax - g.xMin;
+    var sx = innerW / xSpan;
+    var naturalSy = innerH / (yTop - yBot);
+    var maxExag = 4;
+    var sy = Math.min(naturalSy, sx * maxExag);
+    var exag = sy / sx;
+    var drawW = xSpan * sx, drawH = (yTop - yBot) * sy;
+    var ox = padL + (innerW - drawW) / 2;
+    var oy = padT + (innerH - drawH) / 2;
+    var X = function (x) { return ox + (x - g.xMin) * sx; };
+    var Y = function (el) { return oy + (yTop - el) * sy; };
+    var plotL = X(g.xMin), plotR = X(g.xMax), plotT = Y(yTop), plotB = Y(yBot);
+    svgView = { X: X, Y: Y, sx: sx, sy: sy, ox: ox, oy: oy, yTop: yTop, yBot: yBot, xMin: g.xMin, xMax: g.xMax, plotL: plotL, plotR: plotR, plotT: plotT, plotB: plotB, res: res };
+    var hintEl = $('diagramHint');
+    if (hintEl) hintEl.textContent = '마우스를 단면도 위에서 움직이면 커서 높이(EL)의 유수단면적·유량·Froude 수를 보여줍니다(점선은 선택한 계산 방법 기준). 세로축은 가로축 대비 ' + exag.toFixed(1) + '배 과장해 표시합니다(좌표값 기준).';
+
+    function add(tag, attrs, text) {
+      var el = document.createElementNS(SVG_NS, tag);
+      for (var k in attrs) if (Object.prototype.hasOwnProperty.call(attrs, k)) el.setAttribute(k, attrs[k]);
+      if (text !== undefined) el.textContent = text;
+      svg.appendChild(el);
+      return el;
+    }
+
+    // grid + ticks
+    var stepX = niceStep(xSpan, 8), stepY = niceStep(yTop - yBot, 6);
+    var v, gv;
+    var firstY = Math.ceil(yBot / stepY) * stepY;
+    for (v = firstY; v <= yTop + 1e-9; v += stepY) {
+      gv = Math.round(v * 1e6) / 1e6;
+      add('line', { x1: plotL, y1: Y(gv), x2: plotR, y2: Y(gv), 'class': 'sc-svg-grid' });
+      add('text', { x: plotL - 8, y: Y(gv) + 4, 'text-anchor': 'end', 'class': 'sc-svg-axis-text' }, nfSig(gv, Math.abs(stepY) < 1 ? 2 : 1));
+    }
+    var firstX = Math.ceil(g.xMin / stepX) * stepX;
+    for (v = firstX; v <= g.xMax + 1e-9; v += stepX) {
+      gv = Math.round(v * 1e6) / 1e6;
+      add('line', { x1: X(gv), y1: plotT, x2: X(gv), y2: plotB, 'class': 'sc-svg-grid' });
+      add('text', { x: X(gv), y: plotB + 18, 'text-anchor': 'middle', 'class': 'sc-svg-axis-text' }, nfSig(gv, Math.abs(stepX) < 1 ? 2 : 0));
+    }
+    add('line', { x1: plotL, y1: plotT, x2: plotL, y2: plotB, 'class': 'sc-svg-axis' });
+    add('line', { x1: plotL, y1: plotB, x2: plotR, y2: plotB, 'class': 'sc-svg-axis' });
+    add('text', { x: 6, y: 15, 'text-anchor': 'start', 'class': 'sc-svg-axis-text' }, 'EL (m)');
+    add('text', { x: plotR, y: plotB + 33, 'text-anchor': 'end', 'class': 'sc-svg-axis-text' }, '거리 X (m)');
+
+    // ground fill + line
+    var pts = g.points;
+    var fillD = 'M ' + plotL.toFixed(1) + ' ' + Y(yBot).toFixed(1);
+    for (var i = 0; i < pts.length; i++) fillD += ' L ' + X(pts[i][0]).toFixed(1) + ' ' + Y(pts[i][1]).toFixed(1);
+    fillD += ' L ' + plotR.toFixed(1) + ' ' + Y(yBot).toFixed(1) + ' Z';
+    add('path', { d: fillD, 'class': 'sc-svg-ground-fill' });
+    var lineD = '';
+    for (var j = 0; j < pts.length; j++) lineD += (j ? ' L ' : 'M ') + X(pts[j][0]).toFixed(1) + ' ' + Y(pts[j][1]).toFixed(1);
+    add('path', { d: lineD, 'class': 'sc-svg-ground-line' });
+
+    // water fill
+    if (H0 !== null) {
+      var runs = S.wetRuns(pts, H0);
+      for (var r = 0; r < runs.length; r++) {
+        var run = runs[r];
+        var wd = 'M ' + X(run[0][0]).toFixed(1) + ' ' + Y(H0).toFixed(1);
+        for (var q = 0; q < run.length; q++) wd += ' L ' + X(run[q][0]).toFixed(1) + ' ' + Y(run[q][1]).toFixed(1);
+        wd += ' Z';
+        add('path', { d: wd, 'class': 'sc-svg-water-fill' });
+      }
+    }
+
+    // boundary lines
+    add('line', { x1: X(g.xl), y1: plotT, x2: X(g.xl), y2: plotB, 'class': 'sc-svg-boundary' });
+    add('line', { x1: X(g.xr), y1: plotT, x2: X(g.xr), y2: plotB, 'class': 'sc-svg-boundary' });
+
+    // horizontal reference lines
+    if (H0 !== null) add('line', { x1: plotL, y1: Y(H0), x2: plotR, y2: Y(H0), 'class': 'sc-svg-water-line' });
+    if (Hc !== null) add('line', { x1: plotL, y1: Y(Hc), x2: plotR, y2: Y(Hc), 'class': 'sc-svg-critical-line' });
+    if (req !== null) add('line', { x1: plotL, y1: Y(req), x2: plotR, y2: Y(req), 'class': 'sc-svg-req-line' });
+
+    // crest markers
+    function crestMarker(sd, side) {
+      if (!sd || !sd.exists) return;
+      var cls = sd.ok === true ? 'ok' : (sd.ok === false ? 'bad' : 'na');
+      add('circle', { cx: X(sd.crestX), cy: Y(sd.crestEl), r: 5, 'class': 'sc-svg-crest ' + cls });
+    }
+    crestMarker(res.levee.left, 'left');
+    crestMarker(res.levee.right, 'right');
+
+    // labels with simple collision avoidance
+    var placed = [];
+    function overlaps(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+    function textWidth(str, fs) {
+      var w = 0;
+      for (var k = 0; k < str.length; k++) w += (str.charCodeAt(k) > 255 ? fs * 1.02 : fs * 0.6);
+      return w;
+    }
+    function place(text, candidates, cls, fs) {
+      fs = fs || 12.5;
+      var w = textWidth(text, fs), h = fs + 4;
+      for (var k = 0; k < candidates.length; k++) {
+        var c = candidates[k];
+        var anchor = c.anchor || 'start';
+        var x0 = anchor === 'end' ? c.x - w : (anchor === 'middle' ? c.x - w / 2 : c.x);
+        var box = { x: x0 - 2, y: c.y - fs, w: w + 4, h: h + 2 };
+        if (box.x < 2 || box.x + box.w > W - 2) continue;
+        if (box.y < 2 || box.y + box.h > H - 2) continue;
+        var hit = false;
+        for (var m = 0; m < placed.length; m++) if (overlaps(box, placed[m])) { hit = true; break; }
+        if (hit) continue;
+        placed.push(box);
+        add('text', { x: c.x, y: c.y, 'text-anchor': anchor, 'class': 'sc-svg-label ' + cls }, text);
+        return true;
+      }
+      var fb = candidates[0];
+      add('text', { x: fb.x, y: fb.y, 'text-anchor': fb.anchor || 'start', 'class': 'sc-svg-label ' + cls }, text);
+      return false;
+    }
+    function around(x, y, fs) {
+      fs = fs || 12.5;
+      return [
+        { x: x - 8, y: y - 9, anchor: 'end' }, { x: x + 8, y: y - 9, anchor: 'start' },
+        { x: x - 8, y: y + 17, anchor: 'end' }, { x: x + 8, y: y + 17, anchor: 'start' },
+        { x: x, y: y - 12, anchor: 'middle' }, { x: x, y: y + 20, anchor: 'middle' }
+      ];
+    }
+
+    // boundary labels (placed first, near top)
+    var bxC = X(g.xl), bxxR = X(g.xr);
+    place('X_L = ' + nf(g.xl, 2) + ' m', [
+      { x: bxC + 5, y: plotT + 15, anchor: 'start' }, { x: bxC - 5, y: plotT + 15, anchor: 'end' },
+      { x: bxC + 5, y: plotB - 8, anchor: 'start' }, { x: bxC - 5, y: plotB - 8, anchor: 'end' }
+    ], 'bnd', 11.5);
+    place('X_R = ' + nf(g.xr, 2) + ' m', [
+      { x: bxxR - 5, y: plotT + 15, anchor: 'end' }, { x: bxxR + 5, y: plotT + 15, anchor: 'start' },
+      { x: bxxR - 5, y: plotB - 8, anchor: 'end' }, { x: bxxR + 5, y: plotB - 8, anchor: 'start' }
+    ], 'bnd', 11.5);
+
+    // reference line labels
+    if (req !== null) {
+      var reqTxt = '필요 제방 마루 EL ' + nf(req, 3) + ' m (여유고 ' + nf(res.freeboard.value, 1) + ' m)';
+      place(reqTxt, [
+        { x: plotL + 5, y: Y(req) - 7, anchor: 'start' }, { x: plotR - 5, y: Y(req) - 7, anchor: 'end' },
+        { x: plotL + 5, y: Y(req) + 16, anchor: 'start' }, { x: plotR - 5, y: Y(req) + 16, anchor: 'end' }
+      ], 'req');
+    }
+    if (H0 !== null) {
+      var h0Txt = '등류수위 H₀ EL ' + nf(H0, 3) + ' m';
+      place(h0Txt, [
+        { x: plotR - 5, y: Y(H0) - 7, anchor: 'end' }, { x: plotL + 5, y: Y(H0) - 7, anchor: 'start' },
+        { x: plotR - 5, y: Y(H0) + 16, anchor: 'end' }, { x: plotL + 5, y: Y(H0) + 16, anchor: 'start' }
+      ], 'water');
+    }
+    if (Hc !== null) {
+      var hcTxt = '한계수위 H_c EL ' + nf(Hc, 3) + ' m';
+      place(hcTxt, [
+        { x: plotL + 5, y: Y(Hc) - 7, anchor: 'start' }, { x: plotR - 5, y: Y(Hc) - 7, anchor: 'end' },
+        { x: plotL + 5, y: Y(Hc) + 16, anchor: 'start' }, { x: plotR - 5, y: Y(Hc) + 16, anchor: 'end' }
+      ], 'crit');
+    }
+
+    // crest labels
+    function crestLabel(sd, sideName) {
+      if (!sd || !sd.exists) return;
+      var txt, cls;
+      if (sd.ok === true) { txt = sideName + ' 마루 EL ' + nf(sd.crestEl, 2) + ' m · 적합 +' + nf(sd.margin, 2) + ' m'; cls = 'crest-ok'; }
+      else if (sd.ok === false) { txt = sideName + ' 마루 EL ' + nf(sd.crestEl, 2) + ' m · 부족 ' + nf(-sd.margin, 2) + ' m'; cls = 'crest-bad'; }
+      else { txt = sideName + ' 마루 EL ' + nf(sd.crestEl, 2) + ' m · 판정 불가'; cls = 'note'; }
+      place(txt, around(X(sd.crestX), Y(sd.crestEl)), cls);
+    }
+    crestLabel(res.levee.left, '좌안');
+    crestLabel(res.levee.right, '우안');
+
+    // hover line + overlay
+    add('line', { id: 'scHoverLine', x1: plotL, y1: 0, x2: plotR, y2: 0, 'class': 'sc-svg-hover', style: 'display:none' });
+    var overlay = add('rect', { x: plotL, y: plotT, width: plotR - plotL, height: plotB - plotT, fill: 'transparent', style: 'cursor: crosshair' });
+    overlay.addEventListener('mousemove', onSvgMove);
+    overlay.addEventListener('pointermove', onSvgMove);
+    overlay.addEventListener('pointerleave', hideTip);
+    overlay.addEventListener('mouseleave', hideTip);
+  }
+
+  function clientToSvg(evt) {
+    var svg = $('sectionSvg');
+    var pt = svg.createSVGPoint();
+    pt.x = evt.clientX; pt.y = evt.clientY;
+    var ctm = svg.getScreenCTM();
+    if (!ctm) return null;
+    var p = pt.matrixTransform(ctm.inverse());
+    return { x: p.x, y: p.y };
+  }
+
+  function groundAt(points, x) {
+    for (var i = 0; i < points.length - 1; i++) {
+      var x1 = points[i][0], z1 = points[i][1], x2 = points[i + 1][0], z2 = points[i + 1][1];
+      if (x < Math.min(x1, x2) || x > Math.max(x1, x2)) continue;
+      if (Math.abs(x2 - x1) < 1e-12) continue;
+      var t = (x - x1) / (x2 - x1);
+      return z1 + (z2 - z1) * t;
+    }
+    return null;
+  }
+
+  function hideTip() {
+    $('diagramTip').hidden = true;
+    var hl = $('scHoverLine');
+    if (hl) hl.style.display = 'none';
+  }
+
+  function onSvgMove(evt) {
+    if (!svgView) return;
+    var p = clientToSvg(evt);
+    if (!p) return;
+    if (p.x < svgView.plotL - 2 || p.x > svgView.plotR + 2 || p.y < svgView.plotT - 6 || p.y > svgView.plotB + 2) {
+      hideTip();
+      return;
+    }
+    var res = svgView.res;
+    var g = res.geom;
+    var elRaw = svgView.yTop - (p.y - svgView.oy) / svgView.sy;
+    var el = Math.min(Math.max(elRaw, g.zMin + 1e-6), g.zMax);
+    var st = S.stageHydraulics(g, res.ns, el, res.inputs.S);
+    var q = res.inputs.method === 'eh' ? st.Q_eh : st.Q_lotter;
+    var v = st.A > 1e-12 ? q / st.A : 0;
+    var fr = S.froude(q, st.A, st.B);
+    var xCur = g.xMin + (p.x - svgView.ox) / svgView.sx;
+    var zg = groundAt(g.points, xCur);
+
+    var hl = $('scHoverLine');
+    if (hl) { hl.setAttribute('y1', svgView.Y(el)); hl.setAttribute('y2', svgView.Y(el)); hl.style.display = ''; }
+
+    var tip = $('diagramTip');
+    tip.innerHTML = '<b>검토 수위 EL ' + nf(el, 3) + ' m</b>' +
+      '<div class="row"><span>유수단면적 A</span><span>' + nf(st.A, 2) + ' m²</span></div>' +
+      '<div class="row"><span>윤변 P / R</span><span>' + nf(st.P, 2) + ' m / ' + nf(st.R, 3) + ' m</span></div>' +
+      '<div class="row"><span>수면폭 B</span><span>' + nf(st.B, 2) + ' m</span></div>' +
+      '<div class="row"><span>평균유속 V</span><span>' + nf(v, 3) + ' m/s</span></div>' +
+      '<div class="row"><span>유량 Q</span><span>' + nf(q, 2) + ' m³/s</span></div>' +
+      '<div class="row"><span>Froude 수 Fr</span><span>' + nf(fr, 3) + '</span></div>' +
+      '<div class="sub">커서 X ' + nf(xCur, 2) + ' m' + (zg !== null ? ' · 지반 EL ' + nf(zg, 2) + ' m' : '') +
+      (zg !== null ? ' · 수심 ' + nf(Math.max(el - zg, 0), 2) + ' m' : '') + '</div>';
+    tip.hidden = false;
+
+    var wrap = $('diagramWrap');
+    var wr = wrap.getBoundingClientRect();
+    var left = evt.clientX - wr.left + 16;
+    var top = evt.clientY - wr.top - 12;
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    if (left + tw > wr.width - 4) left = evt.clientX - wr.left - tw - 16;
+    if (left < 4) left = 4;
+    if (top + th > wr.height - 4) top = wr.height - th - 4;
+    if (top < 4) top = 4;
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+
+  /* ------------------------------------------------------------ recalc */
+
+  function recalc() {
+    var inp = readInputs();
+    var res = S.analyse(inp);
+    updateParseStatus(inp, res);
+    if (!res.ok) {
+      lastResult = null;
+      renderErrors(res.errors || ['계산할 수 없습니다.']);
+      $('h0Value').textContent = '—';
+      return;
+    }
+    lastResult = res;
+    renderResults(res, inp);
+    renderDiagram(res);
+  }
+
+  var timer = null;
+  function schedule() {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(recalc, 110);
+  }
+
+  function downloadFile(name, content, mime) {
+    var blob = new Blob([content], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+  }
+
+  function stamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes());
+  }
+  function nowLabel() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function exportCSV() {
+    if (!lastResult || !lastResult.ok) return;
+    var csv = S.buildCSV(lastResult, { at: nowLabel() });
+    downloadFile('section_calc_' + stamp() + '.csv', csv, 'text/csv;charset=utf-8');
+  }
+  function exportDXF() {
+    if (!lastResult || !lastResult.ok) return;
+    var dxf = S.buildDXF(lastResult);
+    downloadFile('section_calc_' + stamp() + '.dxf', dxf, 'application/dxf');
+  }
+
+  function init() {
+    $('sampleCompound').addEventListener('click', function () { loadSample('compound'); });
+    $('sampleTrap').addEventListener('click', function () { loadSample('trap'); });
+    $('resetBtn').addEventListener('click', function () { loadSample('compound'); });
+    $('csvBtn').addEventListener('click', exportCSV);
+    $('dxfBtn').addEventListener('click', exportDXF);
+
+    var fields = ['coordInput', 'xlInput', 'xrInput', 'nLInput', 'nCInput', 'nRInput', 'slopeInput', 'qInput'];
+    for (var i = 0; i < fields.length; i++) {
+      $(fields[i]).addEventListener('input', schedule);
+    }
+    $('stepSelect').addEventListener('change', schedule);
+    var radios = document.querySelectorAll('input[name="method"]');
+    for (var j = 0; j < radios.length; j++) radios[j].addEventListener('change', schedule);
+
+    recalc();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
