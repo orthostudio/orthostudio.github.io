@@ -828,7 +828,7 @@
     $('judgeBody').innerHTML = '<tr><td class="rv-empty" colspan="10">' + esc(msg) + '</td></tr>';
   }
 
-  function renderJudgementMeta() {
+  function renderJudgeMeta() {
     var meta;
     if (freeboardInfo && freeboardInfo.source === 'kds') {
       meta = '기준 여유고 ' + freeboardInfo.value.toFixed(1) + ' m · KDS 51 50 05 표 4.1-1 (Q ' + nf(freeboardInfo.q, 0) + ' m³/s)';
