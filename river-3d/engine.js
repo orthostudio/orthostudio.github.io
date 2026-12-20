@@ -722,7 +722,8 @@
       }
     }
     // 수심 기반: 수위 아래는 깊을수록 푸르게, 수면 직하는 은은한 습윤 경계
-    const depth = wl - el;
+    // (wl이 null이면 제방 밖 제내지처럼 물이 들지 않는 구역 → 수심 색 미적용)
+    const depth = (wl === null || wl === undefined || !isFinite(wl)) ? -1 : (wl - el);
     if (depth > 0) {
       const k = Math.min(1, depth / 1.2) * 0.52 + Math.min(1, depth / 0.12) * 0.10;
       const kk = Math.min(0.66, k);
@@ -990,7 +991,9 @@
         const sx = (els[c < nCols - 1 ? c + 1 : c] - els[c > 0 ? c - 1 : c]) / Math.max(dx * ((c > 0 && c < nCols - 1) ? 2 : 1), 1e-6);
         const sz = (next.els[c] - prev.els[c]) / Math.max(ds, 1e-6);
         const slope = Math.sqrt(sx * sx + sz * sz);
-        const col = terrainColor(el, minEl, maxEl, wl, slope);
+        // 제방 밖 제내지(zone=0)는 제방에 막혀 물이 들지 않으므로 수심 색을 칠하지 않는다
+        const wlColor = wZone[base + c] ? wl : null;
+        const col = terrainColor(el, minEl, maxEl, wlColor, slope);
         const p = 3 * (base + c);
         tColors[p] = col[0]; tColors[p + 1] = col[1]; tColors[p + 2] = col[2];
       }
