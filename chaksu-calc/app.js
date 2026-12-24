@@ -1,0 +1,837 @@
+/* River Studio · 착수계 자동화 — 화면/입력/미리보기/내보내기/PDF 불러오기 */
+(function () {
+  'use strict';
+
+  var Core = window.ChaksuCore;
+  var Hwpx = window.ChaksuHwpx;
+  var STORAGE_KEY = 'riverstudio.chaksu.v1';
+
+  var $ = function (id) { return document.getElementById(id); };
+  function trim(v) { return v == null ? '' : String(v).trim(); }
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  var TAB_GROUPS = [
+    { id: 'all', label: '전체', secs: null },
+    { id: 'front', label: '표지·목차', secs: ['cover', 'toc'] },
+    { id: 'org', label: '조직표', secs: ['org'] },
+    { id: 'chaksu', label: '착수계', secs: ['chaksu'] },
+    { id: 'seonim', label: '선임계', secs: ['seonim'] },
+    { id: 'cert', label: '증명서·이력서', secs: ['cert', 'resume', 'certcopy'] },
+    { id: 'security', label: '보안각서', secs: ['security'] },
+    { id: 'roster', label: '참여자 명단', secs: ['roster'] },
+    { id: 'schedule', label: '예정공정표', secs: ['schedule'] },
+    { id: 'design', label: '설계내역서', secs: ['design'] }
+  ];
+
+  var state = loadState();
+  var currentTab = 'all';
+  var pdfBusy = false;
+  var previewTimer = null;
+  var saveTimer = null;
+
+  /* ---------------- 저장 ---------------- */
+  function loadState() {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) return Core.normalizeState(JSON.parse(raw));
+    } catch (e) { /* 저장소를 쓸 수 없는 환경 */ }
+    return Core.emptyState();
+  }
+  function saveStateNow() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      var d = new Date();
+      var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+      $('saveStatus').textContent = '브라우저에 자동 저장됨 (localStorage) · ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
+    } catch (e) {
+      $('saveStatus').textContent = '이 브라우저에서는 localStorage에 저장할 수 없습니다. JSON 백업을 사용하세요.';
+    }
+  }
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveStateNow, 500);
+  }
+
+  /* ---------------- STEP 1: 프로젝트 입력 ---------------- */
+  var projectInputs = document.querySelectorAll('[data-project]');
+  function applyProjectInputs() {
+    projectInputs.forEach(function (inp) {
+      var k = inp.dataset.project;
+      inp.value = state.project[k] || '';
+    });
+  }
+  projectInputs.forEach(function (inp) {
+    inp.addEventListener('input', function () {
+      state.project[inp.dataset.project] = inp.value;
+      refreshDerived();
+    });
+  });
+
+  /* ---------------- STEP 2: 참여자 표 ---------------- */
+  var rowsBody = $('rowsBody');
+  var pasteArea = $('pasteArea');
+
+  function renderRows() {
+    var rows = state.rows || [];
+    if (!rows.length) {
+      rowsBody.innerHTML = '<tr class="ck-rows-empty"><td colspan="5">참여자 표를 붙여넣거나 <b>+ 행 추가</b>로 직접 입력하세요.</td></tr>';
+      $('rowsEmptyHint').hidden = false;
+      $('btnDelRow').disabled = true;
+      return;
+    }
+    $('rowsEmptyHint').hidden = true;
+    $('btnDelRow').disabled = false;
+    var html = '';
+    rows.forEach(function (r, i) {
+      html += '<tr data-idx="' + i + '">' +
+        '<td class="c-idx">' + (i + 1) + '</td>' +
+        '<td class="col-field"><input type="text" data-idx="' + i + '" data-key="field" value="' + escHtml(r.field || '') + '" placeholder="분야" aria-label="' + (i + 1) + '행 책임분야" autocomplete="off"></td>' +
+        '<td class="col-name"><input type="text" data-idx="' + i + '" data-key="name" data-prev="' + escHtml(r.name || '') + '" value="' + escHtml(r.name || '') + '" placeholder="성명" aria-label="' + (i + 1) + '행 성명" autocomplete="off"></td>' +
+        '<td class="col-role"><select data-idx="' + i + '" data-key="role" aria-label="' + (i + 1) + '행 역할">' +
+        roleOptions(r.role) +
+        '</select></td>' +
+        '<td class="c-del"><button type="button" class="ck-row-del" data-del="' + i + '" title="행 삭제" aria-label="' + (i + 1) + '행 삭제">✕</button></td>' +
+        '</tr>';
+    });
+    rowsBody.innerHTML = html;
+  }
+  function roleOptions(role) {
+    var map = [['lead', '사업책임'], ['fieldlead', '분책'], ['member', '분참']];
+    return map.map(function (m) {
+      return '<option value="' + m[0] + '"' + (role === m[0] ? ' selected' : '') + '>' + m[1] + '</option>';
+    }).join('');
+  }
+
+  rowsBody.addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t || !t.dataset || t.dataset.idx == null || !t.dataset.key) return;
+    var idx = +t.dataset.idx;
+    if (!state.rows[idx]) return;
+    if (t.dataset.key === 'name' || t.dataset.key === 'field') {
+      state.rows[idx][t.dataset.key] = t.value;
+      refreshDerived();
+    }
+  });
+  rowsBody.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || !t.dataset || t.dataset.idx == null) return;
+    var idx = +t.dataset.idx;
+    var row = state.rows[idx];
+    if (!row) return;
+    if (t.dataset.key === 'role') {
+      row.role = t.value;
+      renderPeople();
+      refreshDerived();
+    } else if (t.dataset.key === 'name') {
+      var prev = t.dataset.prev || '';
+      var next = trim(t.value);
+      row.name = next;
+      if (prev && prev !== next) {
+        if (state.people[prev] && !state.people[next]) {
+          state.people[next] = state.people[prev];
+          delete state.people[prev];
+        } else if (state.people[prev] && state.people[next]) {
+          delete state.people[prev];
+        }
+      }
+      t.dataset.prev = next;
+      renderPeople();
+      refreshDerived();
+    } else if (t.dataset.key === 'field') {
+      row.field = t.value;
+      renderPeople();
+      refreshDerived();
+    }
+  });
+  rowsBody.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-del]') : null;
+    if (!btn) return;
+    var idx = +btn.dataset.del;
+    state.rows.splice(idx, 1);
+    renderRows();
+    renderPeople();
+    refreshDerived();
+  });
+
+  function parseGridAndApply(grid) {
+    var rows = Core.mapGridToRows(grid);
+    if (!rows.length) {
+      setParseStatus('표에서 참여자 행을 찾지 못했습니다. 책임분야·성명 열이 있는 표인지 확인해 주세요.', 'is-error');
+      return false;
+    }
+    state.rows = rows;
+    renderRows();
+    renderPeople();
+    refreshDerived();
+    var leadN = rows.filter(function (r) { return r.role === 'lead'; }).length;
+    var flN = rows.filter(function (r) { return r.role === 'fieldlead'; }).length;
+    var mN = rows.filter(function (r) { return r.role === 'member'; }).length;
+    setParseStatus(rows.length + '행 파싱 완료 — 사업책임 ' + leadN + ' · 분책 ' + flN + ' · 분참 ' + mN + ' (빈 분야는 직전 분야 자동 상속)', 'is-ok');
+    return true;
+  }
+  function setParseStatus(text, cls) {
+    var el = $('parseStatus');
+    el.textContent = text || '';
+    el.className = 'ck-parse-status' + (cls ? ' ' + cls : '');
+  }
+
+  pasteArea.addEventListener('paste', function (e) {
+    var cd = e.clipboardData || window.clipboardData;
+    if (!cd) return;
+    var html = '';
+    var text = '';
+    try {
+      html = cd.getData('text/html') || '';
+      text = cd.getData('text/plain') || '';
+    } catch (err) { return; }
+    var grid = null;
+    if (html) grid = Core.parseHtmlTable(html);
+    if (!grid && text) grid = Core.parseTSV(text);
+    if (grid) {
+      e.preventDefault();
+      parseGridAndApply(grid);
+      pasteArea.value = '';
+    }
+  });
+  $('btnParseText').addEventListener('click', function () {
+    var text = pasteArea.value;
+    if (!trim(text)) { setParseStatus('먼저 붙여넣은 텍스트가 없습니다.', 'is-error'); return; }
+    var grid = Core.parseTSV(text);
+    if (parseGridAndApply(grid)) pasteArea.value = '';
+  });
+
+  function hasAnyInput() {
+    var p = state.project;
+    var hasProj = Object.keys(p).some(function (k) { return trim(p[k]); });
+    return hasProj || (state.rows && state.rows.length > 0);
+  }
+
+  function loadSample(force) {
+    if (!force && hasAnyInput()) {
+      if (!window.confirm('샘플 데이터(100% 가상 예시)로 현재 입력 내용을 바꿀까요?')) return;
+    }
+    state = Core.sampleState();
+    applyProjectInputs();
+    $('ganttInput').value = state.gantt;
+    renderRows();
+    renderPeople();
+    refreshDerived();
+    saveStateNow();
+    setExportStatus('샘플(가상 예시) 데이터를 불러왔습니다. 자유롭게 고쳐 쓰세요.', 'is-ok');
+  }
+  function clearRows() {
+    if (!window.confirm('참여자 명단과 직원 상세정보를 모두 비울까요? (되돌릴 수 없습니다)')) return;
+    state.rows = [];
+    state.people = {};
+    renderRows();
+    renderPeople();
+    refreshDerived();
+    saveStateNow();
+    setParseStatus('참여자 명단을 비웠습니다.', '');
+  }
+  function addRow() {
+    state.rows.push({ field: '', name: '', role: 'member' });
+    renderRows();
+    refreshDerived();
+    var inputs = rowsBody.querySelectorAll('input[data-key="name"]');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  }
+  function deleteLastRow() {
+    if (!state.rows.length) return;
+    state.rows.pop();
+    renderRows();
+    renderPeople();
+    refreshDerived();
+  }
+
+  $('btnSample').addEventListener('click', function () { loadSample(false); });
+  $('btnSampleTop').addEventListener('click', function () { loadSample(false); });
+  $('btnAddRow').addEventListener('click', addRow);
+  $('btnDelRow').addEventListener('click', deleteLastRow);
+  $('btnClearRows').addEventListener('click', clearRows);
+
+  /* ---------------- STEP 3: 직원 상세정보 ---------------- */
+  var peopleList = $('peopleList');
+  var PERSON_KEYS = ['position', 'grade', 'rrn', 'address', 'license', 'licenseNo', 'period', 'note', 'birth', 'education', 'career', 'licenseDate'];
+
+  function ensurePerson(name) {
+    if (!state.people[name]) {
+      state.people[name] = {};
+      PERSON_KEYS.forEach(function (k) { state.people[name][k] = ''; });
+    }
+    PERSON_KEYS.forEach(function (k) { if (state.people[name][k] == null) state.people[name][k] = ''; });
+    return state.people[name];
+  }
+
+  function uniquePeople() {
+    var seen = {};
+    var list = [];
+    (state.rows || []).forEach(function (r) {
+      var nm = trim(r.name).replace(/\s+/g, ' ');
+      if (!nm || seen[nm]) return;
+      seen[nm] = true;
+      list.push({ name: nm, role: r.role || 'member', field: trim(r.field) });
+    });
+    return list;
+  }
+
+  function personStatus(person, d) {
+    if (person.role === 'member') {
+      if (!trim(d.rrn)) return { cls: 'missing', text: '주민번호 미입력' };
+      return { cls: 'ok', text: '입력 완료' };
+    }
+    var miss = [];
+    if (!trim(d.address)) miss.push('주소');
+    if (!trim(d.license)) miss.push('종목');
+    if (!trim(d.licenseNo)) miss.push('번호');
+    if (!trim(d.rrn)) miss.push('주민번호');
+    if (miss.length) return { cls: 'warn', text: '필수 ' + miss.length + '개 누락 (' + miss.join('·') + ')' };
+    return { cls: 'ok', text: '필수 입력 완료' };
+  }
+
+  function personFieldHtml(name, key, label, value, placeholder, opts) {
+    opts = opts || {};
+    var req = opts.req ? ' <span class="req">*</span>' : '';
+    return '<div class="ck-field' + (opts.full ? ' ck-full' : '') + '">' +
+      '<label>' + label + req + '</label>' +
+      '<input type="text" data-pdata="' + escHtml(name) + '" data-pkey="' + key + '" value="' + escHtml(value || '') + '" placeholder="' + escHtml(placeholder || '') + '" autocomplete="off">' +
+      '</div>';
+  }
+  function personAreaHtml(name, key, label, value, placeholder) {
+    return '<div class="ck-field ck-full">' +
+      '<label>' + label + '</label>' +
+      '<textarea data-pdata="' + escHtml(name) + '" data-pkey="' + key + '" placeholder="' + escHtml(placeholder || '') + '">' + escHtml(value || '') + '</textarea>' +
+      '</div>';
+  }
+  function gradeSelectHtml(name, value) {
+    var grades = Core.GRADE_OPTIONS || ['특급', '고급', '중급', '초급'];
+    var opts = '<option value="">선택 안 함</option>';
+    grades.forEach(function (g) {
+      opts += '<option value="' + escHtml(g) + '"' + (trim(value) === g ? ' selected' : '') + '>' + escHtml(g) + '기술인</option>';
+    });
+    if (trim(value) && grades.indexOf(trim(value)) < 0) {
+      opts += '<option value="' + escHtml(value) + '" selected>' + escHtml(value) + '</option>';
+    }
+    return '<div class="ck-field"><label>기술등급</label><select data-pdata="' + escHtml(name) + '" data-pkey="grade">' + opts + '</select></div>';
+  }
+
+  function renderPeople() {
+    var openMap = {};
+    peopleList.querySelectorAll('details.ck-person[open]').forEach(function (d) { openMap[d.dataset.name] = true; });
+    var list = uniquePeople();
+    $('peopleCount').textContent = list.length ? list.length + '명' : '0명';
+    if (!list.length) {
+      peopleList.innerHTML = '<div class="ck-people-empty">참여자 표에 이름을 입력하면 직원 상세정보 입력칸이 자동으로 만들어집니다.</div>';
+      return;
+    }
+    var html = '';
+    list.forEach(function (p) {
+      var d = state.people[p.name] || {};
+      var st = personStatus(p, d);
+      var roleName = Core.ROLE_NAME[p.role] || '분참';
+      var required = p.role === 'lead' || p.role === 'fieldlead';
+      html += '<details class="ck-person" data-name="' + escHtml(p.name) + '"' + (openMap[p.name] ? ' open' : '') + '>' +
+        '<summary>' +
+        '<span class="ck-person-name">' + escHtml(p.name) + '</span>' +
+        '<span class="ck-role-badge ' + p.role + '">' + escHtml(roleName) + '</span>' +
+        (p.field ? '<span class="ck-person-field">' + escHtml(p.field) + '</span>' : '') +
+        '<span class="ck-person-status ' + st.cls + '">' + escHtml(st.text) + '</span>' +
+        '</summary>' +
+        '<div class="ck-person-body"><div class="ck-person-grid">' +
+        personFieldHtml(p.name, 'position', '직위', d.position, '예: 대리') +
+        gradeSelectHtml(p.name, d.grade) +
+        personFieldHtml(p.name, 'rrn', '주민등록번호', d.rrn, '예: 000101-1******', { req: required }) +
+        personFieldHtml(p.name, 'address', '현 주소', d.address, '예: ○○시 ○○구 ○○로 00', { req: required, full: true }) +
+        personFieldHtml(p.name, 'license', '자격증 종목 (기술면허종별)', d.license, '예: 토목기사', { req: required }) +
+        personFieldHtml(p.name, 'licenseNo', '자격증 등록번호 (기술면허번호)', d.licenseNo, '예: 00000000000A', { req: required }) +
+        personFieldHtml(p.name, 'period', '참여기간', d.period, '비우면 착수일 ~ 준공일 자동 적용', { full: true }) +
+        personFieldHtml(p.name, 'note', '비고', d.note, '명단·보안각서 비고 열', { full: true });
+      if (p.role === 'lead') {
+        html += '</div><div class="ck-person-sub"><h4>사업책임기술인 이력서 정보</h4><div class="ck-person-grid">' +
+          personFieldHtml(p.name, 'birth', '생년월일', d.birth, '예: 1970년 01월 01일') +
+          personFieldHtml(p.name, 'licenseDate', '자격 취득일', d.licenseDate, '예: 1994. 11. 15') +
+          personAreaHtml(p.name, 'education', '학력 (한 줄에 하나: 날짜 | 학교·학위)', d.education, '예: 1995. 02. 20 | ○○대학교(공학사)') +
+          personAreaHtml(p.name, 'career', '경력 (한 줄에 하나: 기간 | 기관)', d.career, '예: 1995. 03 ~ 2000. 02 | ○○엔지니어링(주)') +
+          '</div></div>';
+      }
+      html += '</div></details>';
+    });
+    peopleList.innerHTML = html;
+  }
+
+  peopleList.addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t || !t.dataset || !t.dataset.pdata || !t.dataset.pkey) return;
+    var d = ensurePerson(t.dataset.pdata);
+    d[t.dataset.pkey] = t.value;
+    refreshDerived();
+  });
+  peopleList.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || !t.dataset || !t.dataset.pdata || !t.dataset.pkey) return;
+    var d = ensurePerson(t.dataset.pdata);
+    d[t.dataset.pkey] = t.value;
+    refreshDerived();
+  });
+
+  function updatePersonChips() {
+    var list = uniquePeople();
+    var map = {};
+    list.forEach(function (p) { map[p.name] = p; });
+    peopleList.querySelectorAll('details.ck-person').forEach(function (d) {
+      var nm = d.dataset.name;
+      var p = map[nm];
+      if (!p) return;
+      var st = personStatus(p, state.people[nm] || {});
+      var el = d.querySelector('.ck-person-status');
+      if (el) { el.className = 'ck-person-status ' + st.cls; el.textContent = st.text; }
+    });
+  }
+
+  /* ---------------- STEP 4: 예정공정표 ---------------- */
+  $('ganttInput').addEventListener('input', function () {
+    state.gantt = $('ganttInput').value;
+    refreshDerived();
+  });
+
+  /* ---------------- 자동 검수 요약 ---------------- */
+  function setExportStatus(text, cls) {
+    var el = $('exportStatus');
+    el.textContent = text || '';
+    el.className = 'ck-status' + (cls ? ' ' + cls : '');
+  }
+
+  function updateSummary(model) {
+    var c = model.counts;
+    $('kpiPeople').innerHTML = c.totalPeople + '<small>명</small>';
+    $('kpiFields').innerHTML = c.fieldCount + '<small>개</small>';
+    $('kpiSeonim').innerHTML = c.seonimCopies + '<small>부</small>';
+    $('kpiResign').innerHTML = c.resignCopies + '<small>부</small>';
+    $('kpiCert').innerHTML = c.certCopies + '<small>부</small>';
+
+    if (model.amount > 0) {
+      $('amountKorPreview').textContent = model.amountKor + '  (￦' + model.amountComma + ')';
+    } else {
+      $('amountKorPreview').textContent = '금액을 입력하면 한글로 자동 변환됩니다.';
+    }
+
+    var badge = $('checkState');
+    if (model.ok) {
+      badge.textContent = '✓ 자동 검수 통과';
+      badge.className = 'ck-badge ok';
+    } else if (model.errors.length) {
+      badge.textContent = '오류 ' + model.errors.length + ' · 경고 ' + model.warns.length;
+      badge.className = 'ck-badge bad';
+    } else {
+      badge.textContent = '경고 ' + model.warns.length + (model.infos.length ? ' · 참고 ' + model.infos.length : '');
+      badge.className = 'ck-badge warn';
+    }
+
+    var list = $('warningList');
+    list.innerHTML = '';
+    if (!model.warnings.length) {
+      var okLi = document.createElement('li');
+      okLi.className = 'ok';
+      okLi.textContent = '✓ 자동 검수 통과 — 필수 항목이 모두 입력되었습니다.';
+      list.appendChild(okLi);
+    } else {
+      model.warnings.forEach(function (w) {
+        var li = document.createElement('li');
+        li.className = w.level;
+        li.textContent = (w.level === 'error' ? '⛔ ' : (w.level === 'warn' ? '⚠️ ' : 'ℹ️ ')) + w.text;
+        list.appendChild(li);
+      });
+    }
+  }
+
+  function refreshDerived() {
+    var model = Core.buildModel(state);
+    updateSummary(model);
+    updatePersonChips();
+    schedulePreview();
+    scheduleSave();
+  }
+
+  /* ---------------- 미리보기 렌더 ---------------- */
+  function pageBelongsToTab(page, tabId) {
+    var g = TAB_GROUPS.filter(function (x) { return x.id === tabId; })[0];
+    if (!g || !g.secs) return true;
+    return g.secs.indexOf(page.sec) >= 0;
+  }
+
+  function cellClasses(cell) {
+    var cls = [];
+    if (cell.hd) cls.push('td-hd');
+    if (cell.a === 'l') cls.push('a-l');
+    if (cell.a === 'r') cls.push('a-r');
+    if (cell.sz === 'xs') cls.push('sz-xs');
+    else if (cell.sz === 'sm') cls.push('sz-sm');
+    else if (cell.sz === 'base') cls.push('sz-base');
+    else if (cell.sz === 'bodyB') cls.push('sz-bodyB');
+    return cls.join(' ');
+  }
+  function tableHtml(tbl) {
+    var cols = (tbl.cols && tbl.cols.length) ? tbl.cols : [1];
+    var nCols = cols.length;
+    var sum = 0;
+    cols.forEach(function (c) { sum += Math.max(0, Number(c) || 0); });
+    if (sum <= 0) sum = nCols;
+    var html = '<table class="ck-tbl' + (tbl.bf === 'line' ? ' is-line' : '') + '"><colgroup>';
+    cols.forEach(function (c) {
+      html += '<col style="width:' + (Math.max(0, Number(c) || 0) / sum * 100).toFixed(3) + '%">';
+    });
+    html += '</colgroup><tbody>';
+    var rows = tbl.rows || [];
+    var occupied = [];
+    for (var ri = 0; ri < rows.length; ri++) { occupied[ri] = []; for (var cc = 0; cc < nCols; cc++) occupied[ri][cc] = false; }
+    for (var r = 0; r < rows.length; r++) {
+      var cells = rows[r].cells || [];
+      var c = 0;
+      var trH = rows[r].h ? Math.max(1.5, rows[r].h / 100 / 10.5) : 0;
+      html += '<tr' + (trH ? ' style="height:' + trH.toFixed(2) + 'em"' : '') + '>';
+      for (var k = 0; k < cells.length; k++) {
+        while (c < nCols && occupied[r][c]) c++;
+        if (c >= nCols) break;
+        var cell = cells[k] || {};
+        var cs = Math.max(1, Math.min(cell.cs || 1, nCols - c));
+        var rs = Math.max(1, Math.min(cell.rs || 1, rows.length - r));
+        for (var dr = 0; dr < rs; dr++) {
+          for (var dc = 0; dc < cs; dc++) {
+            if (occupied[r + dr]) occupied[r + dr][c + dc] = true;
+          }
+        }
+        var text = String(cell.x == null ? '' : cell.x);
+        var inner = text !== ''
+          ? escHtml(text).replace(/\n/g, '<br>')
+          : '&nbsp;';
+        html += '<td' + (cs > 1 ? ' colspan="' + cs + '"' : '') + (rs > 1 ? ' rowspan="' + rs + '"' : '') +
+          ' class="' + cellClasses(cell) + '">' + inner + '</td>';
+        c += cs;
+      }
+      html += '</tr>';
+    }
+    html += '</tbody></table>';
+    return html;
+  }
+  function blockHtml(bl) {
+    if (bl.t === 'p') {
+      if (bl.s === 'blank') {
+        var hEm = Math.max(0.2, (bl.size || 8) * 0.153).toFixed(2);
+        return '<p class="ck-p s-blank" style="height:' + hEm + 'em"></p>';
+      }
+      return '<p class="ck-p s-' + bl.s + '">' + escHtml(bl.text || '') + '</p>';
+    }
+    if (bl.t === 'table') return tableHtml(bl);
+    return '';
+  }
+  function sheetHtml(page, idx) {
+    var inner = '';
+    page.blocks.forEach(function (bl) { inner += blockHtml(bl); });
+    return '<div class="ck-sheet-wrap">' +
+      '<div class="ck-sheet-label">' + (idx + 1) + ' / ' + escHtml(page.label) + '</div>' +
+      '<div class="ck-sheet" data-sec="' + escHtml(page.sec) + '">' + inner + '</div>' +
+      '</div>';
+  }
+  function renderPreview(forceAll) {
+    var doc = Core.buildDoc(state);
+    var list = [];
+    doc.pages.forEach(function (p, i) {
+      if (forceAll || pageBelongsToTab(p, currentTab)) list.push({ p: p, i: i });
+    });
+    var html = '';
+    list.forEach(function (item) { html += sheetHtml(item.p, item.i); });
+    $('previewPages').innerHTML = html;
+    $('previewCount').textContent = '총 ' + doc.pages.length + '쪽' + (forceAll || currentTab === 'all' ? '' : ' · 표시 ' + list.length + '쪽');
+    var tabs = $('previewTabs').querySelectorAll('button');
+    tabs.forEach(function (b) {
+      var active = !forceAll && b.dataset.tab === currentTab;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+  }
+  function schedulePreview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(function () { renderPreview(false); }, 120);
+  }
+  function buildTabs() {
+    var wrap = $('previewTabs');
+    var html = '';
+    TAB_GROUPS.forEach(function (g) {
+      html += '<button type="button" role="tab" data-tab="' + g.id + '"' + (g.id === currentTab ? ' class="is-active" aria-selected="true"' : ' aria-selected="false"') + '>' + escHtml(g.label) + '</button>';
+    });
+    wrap.innerHTML = html;
+    wrap.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-tab]') : null;
+      if (!b) return;
+      currentTab = b.dataset.tab;
+      renderPreview(false);
+    });
+  }
+
+  /* ---------------- 내보내기 ---------------- */
+  function safeFileName(name) {
+    return String(name || '착수계').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 90) || '착수계';
+  }
+  function triggerDownload(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  function downloadHwpx() {
+    try {
+      var bytes = Hwpx.build(state);
+      var blob = new Blob([bytes], { type: 'application/hwp+zip' });
+      var fname = safeFileName((state.project.projectName || '착수계') + '_착수계') + '.hwpx';
+      triggerDownload(blob, fname);
+      setExportStatus('HWPX 생성 완료 — ' + fname + ' (' + Math.round(bytes.length / 1024) + ' KB). 한글에서 열어 수정하세요.', 'is-ok');
+    } catch (e) {
+      console.error(e);
+      setExportStatus('HWPX 생성 중 오류가 났습니다: ' + (e && e.message ? e.message : e), 'is-error');
+    }
+  }
+  function printPdf() {
+    renderPreview(true);
+    window.print();
+  }
+  function exportJson() {
+    var payload = {
+      app: 'river-studio-chaksu',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      project: state.project,
+      rows: state.rows,
+      people: state.people,
+      gantt: state.gantt
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var d = new Date();
+    var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    var fname = '착수계_입력데이터_' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '.json';
+    triggerDownload(blob, fname);
+    setExportStatus('JSON 백업을 내보냈습니다 — ' + fname, 'is-ok');
+  }
+  function importJsonFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var obj = JSON.parse(String(reader.result || ''));
+        state = Core.normalizeState(obj);
+        applyProjectInputs();
+        $('ganttInput').value = state.gantt || '';
+        renderRows();
+        renderPeople();
+        refreshDerived();
+        saveStateNow();
+        setExportStatus('JSON 백업을 불러왔습니다.', 'is-ok');
+        setParseStatus('JSON에서 참여자 ' + state.rows.length + '행을 불러왔습니다.', 'is-ok');
+      } catch (e) {
+        setExportStatus('JSON 파일을 읽지 못했습니다. 이 도구에서 내보낸 백업 파일인지 확인해 주세요.', 'is-error');
+      }
+    };
+    reader.onerror = function () { setExportStatus('JSON 파일을 읽지 못했습니다.', 'is-error'); };
+    reader.readAsText(file);
+  }
+  function resetAll() {
+    if (!window.confirm('입력한 내용과 브라우저 저장소(localStorage)를 모두 지울까요? (되돌릴 수 없습니다)')) return;
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
+    state = Core.emptyState();
+    applyProjectInputs();
+    $('ganttInput').value = state.gantt;
+    renderRows();
+    renderPeople();
+    $('pdfStatus').hidden = true;
+    $('pdfStatus').innerHTML = '';
+    setParseStatus('', '');
+    setExportStatus('', '');
+    $('saveStatus').textContent = '초기화되었습니다. 새 입력은 다시 자동 저장됩니다.';
+    refreshDerived();
+  }
+
+  $('btnHwpx').addEventListener('click', downloadHwpx);
+  $('btnPdf').addEventListener('click', printPdf);
+  $('btnJsonOut').addEventListener('click', exportJson);
+  $('btnJsonIn').addEventListener('click', function () { $('jsonFile').click(); });
+  $('jsonFile').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    importJsonFile(f);
+    this.value = '';
+  });
+  $('btnReset').addEventListener('click', resetAll);
+
+  window.addEventListener('beforeprint', function () { renderPreview(true); });
+  window.addEventListener('afterprint', function () { renderPreview(false); });
+  window.addEventListener('beforeunload', function () { saveStateNow(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') saveStateNow();
+  });
+
+  /* ---------------- 나라장터 용역계약서 PDF 자동 불러오기 ---------------- */
+  function setPdfStatus(html, cls) {
+    var el = $('pdfStatus');
+    el.hidden = false;
+    el.className = 'ck-pdf-status' + (cls ? ' ' + cls : '');
+    el.innerHTML = html;
+  }
+
+  function applyPdfResult(parsed) {
+    var f = parsed.fields || {};
+    var meta = parsed.meta || {};
+    var map = [
+      ['projectName', '용역명'], ['client', '발주처'], ['contractAmount', '계약금액'],
+      ['contractDate', '계약년월일'], ['startDate', '착수년월일'], ['endDate', '준공(예정)년월일'],
+      ['companyName', '회사명'], ['ceoName', '대표이사'], ['companyAddress', '회사 주소']
+    ];
+    var appliedKeys = [];
+    var appliedLabels = [];
+    map.forEach(function (m) {
+      var k = m[0];
+      if (f[k]) {
+        state.project[k] = String(f[k]);
+        appliedKeys.push(k);
+        appliedLabels.push(m[1]);
+      }
+    });
+    applyProjectInputs();
+    refreshDerived();
+    saveStateNow();
+
+    if (!appliedKeys.length) {
+      setPdfStatus('<strong>계약서에서 항목을 자동으로 찾지 못했습니다.</strong><br>나라장터 용역계약서 PDF인지 확인하거나 아래 입력칸에 직접 입력해 주세요.', 'is-error');
+      return;
+    }
+    var html = '<strong>자동 추출 완료 — 띄어쓰기/내용을 한 번 확인해 주세요.</strong><ul>';
+    if (f.projectName) html += '<li><b>용역명</b> — ' + escHtml(f.projectName) + '</li>';
+    if (f.client) {
+      html += '<li><b>발주처</b> — ' + escHtml(f.client) + (f.orgName && f.orgName !== f.client ? ' <span style="opacity:.75">(기관명 원문: ' + escHtml(f.orgName) + ')</span>' : '') + '</li>';
+    }
+    if (f.contractAmount) html += '<li><b>계약금액</b> — ' + escHtml(Core.formatComma(Number(f.contractAmount) || 0)) + '원 · ' + escHtml(Core.amountToKorean(Number(f.contractAmount) || 0)) + '</li>';
+    if (f.contractDate) html += '<li><b>계약년월일</b> — ' + escHtml(f.contractDate) + '</li>';
+    if (f.startDate) html += '<li><b>착수년월일</b> — ' + escHtml(f.startDate) + '</li>';
+    if (f.endDate) html += '<li><b>준공(예정)년월일</b> — ' + escHtml(f.endDate) + '</li>';
+    if (f.companyName) html += '<li><b>회사명</b> — ' + escHtml(f.companyName) + '</li>';
+    if (f.ceoName) html += '<li><b>대표이사</b> — ' + escHtml(f.ceoName) + '</li>';
+    if (f.companyAddress) html += '<li><b>회사 주소</b> — ' + escHtml(f.companyAddress) + '</li>';
+    var refs = [];
+    if (meta.contractNo) refs.push('계약번호 ' + meta.contractNo);
+    if (meta.businessNo) refs.push('사업자등록번호 ' + meta.businessNo);
+    if (meta.periodDays) refs.push('과업기간 ' + meta.periodDays + '일');
+    if (refs.length) html += '<li><b>참고</b> — ' + escHtml(refs.join(' · ')) + '</li>';
+    html += '</ul>';
+    var missing = map.filter(function (m) { return !f[m[0]]; }).map(function (m) { return m[1]; });
+    if (missing.length) html += '<p class="ck-pdf-hint">자동 추출하지 못한 항목: ' + escHtml(missing.join(', ')) + ' — 직접 입력해 주세요.</p>';
+    html += '<p class="ck-pdf-hint">한글 자간이 좁아 붙어 추출된 항목(회사명·용역명·주소 등)은 위 입력칸에서 다듬어 주세요. 참고 항목(계약번호·사업자등록번호)은 저장되지 않습니다.</p>';
+    setPdfStatus(html, 'is-ok');
+  }
+
+  function handlePdfFile(file) {
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name || '') && file.type !== 'application/pdf') {
+      setPdfStatus('<strong>PDF 파일만 불러올 수 있습니다.</strong>', 'is-error');
+      return;
+    }
+    if (!window.pdfjsLib) {
+      setPdfStatus('<strong>PDF 판독 모듈(pdf.js)을 불러오지 못했습니다.</strong> 잠시 후 새로고침하거나 아래 입력칸에 직접 입력해 주세요.', 'is-error');
+      return;
+    }
+    if (pdfBusy) return;
+    pdfBusy = true;
+    setPdfStatus('계약서 PDF를 브라우저 안에서 읽는 중…');
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = '/chaksu-calc/vendor/pdf.worker.min.js';
+    var reader = new FileReader();
+    reader.onload = function () {
+      var task = window.pdfjsLib.getDocument({ data: new Uint8Array(reader.result) });
+      task.promise.then(function (pdf) {
+        var allLines = [];
+        var chain = Promise.resolve();
+        for (var p = 1; p <= pdf.numPages; p++) {
+          (function (pageNum) {
+            chain = chain.then(function () {
+              return pdf.getPage(pageNum).then(function (page) {
+                return page.getTextContent().then(function (tc) {
+                  var pageItems = [];
+                  (tc.items || []).forEach(function (it) {
+                    if (!it.str) return;
+                    var tr = it.transform || [1, 0, 0, 1, 0, 0];
+                    pageItems.push({
+                      str: it.str,
+                      x: tr[4], y: tr[5],
+                      w: it.width || 0,
+                      h: it.height || Math.hypot(tr[2], tr[3]) || 10
+                    });
+                  });
+                  // 페이지별로 줄을 복원해야 다른 페이지의 같은 y 좌표와 섞이지 않는다.
+                  allLines = allLines.concat(Core.reconstructPdfLines(pageItems));
+                });
+              });
+            });
+          })(p);
+        }
+        return chain.then(function () {
+          var parsed = Core.parseContractLines(allLines);
+          applyPdfResult(parsed);
+        });
+      }).catch(function (err) {
+        console.error(err);
+        setPdfStatus('<strong>PDF를 읽지 못했습니다.</strong> 암호가 걸렸거나 텍스트 레이어가 없는 스캔 PDF일 수 있습니다. 아래 입력칸에 직접 입력해 주세요.', 'is-error');
+      }).then(function () { pdfBusy = false; });
+    };
+    reader.onerror = function () {
+      pdfBusy = false;
+      setPdfStatus('<strong>PDF 파일을 읽지 못했습니다.</strong>', 'is-error');
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  (function bindPdf() {
+    var drop = $('pdfDrop');
+    var fileInput = $('pdfFile');
+    $('pdfPickBtn').addEventListener('click', function () { fileInput.click(); });
+    fileInput.addEventListener('change', function () {
+      var f = this.files && this.files[0];
+      handlePdfFile(f);
+      this.value = '';
+    });
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        drop.classList.add('is-over');
+      });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        drop.classList.remove('is-over');
+      });
+    });
+    drop.addEventListener('drop', function (e) {
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) handlePdfFile(f);
+    });
+  })();
+
+  /* ---------------- 초기화 ---------------- */
+  function init() {
+    applyProjectInputs();
+    $('ganttInput').value = state.gantt || '';
+    buildTabs();
+    renderRows();
+    renderPeople();
+    renderPreview(false);
+    var model = Core.buildModel(state);
+    updateSummary(model);
+  }
+  init();
+})();
