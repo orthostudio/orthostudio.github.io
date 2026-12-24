@@ -377,13 +377,22 @@
   }
   SectionBuilder.prototype.nextPid = function () { this.pid += 1; return this.pid - 1; };
 
-  // 'bd[kttk]' 형식 셀 테두리 코드: L,R,T,B 각각 k=0.4mm, t=0.12mm, x=없음
+  // 'bd[kttk]' / 'bd[kttk]|F1' 셀 테두리 코드: L,R,T,B 각각 k=0.4mm, t=0.12mm, d=0.5mm 이중선, x=없음
+  // 뒤의 |F1·|EA 는 헤더 셀 배경 채움(연한 회색).
   SectionBuilder.prototype.bdId = function (code) {
     if (!code || code.indexOf('bd[') !== 0 || code.length < 7) return null;
     if (this.extraBd[code] != null) return this.extraBd[code];
-    var c = code.slice(3, 7);
-    var conv = function (ch) { return ch === 'k' ? 'SOLID|0.4' : (ch === 't' ? 'SOLID|0.12' : 'NONE'); };
-    var def = { id: FIXED_BF_COUNT + this.extraBdList.length + 1, l: conv(c.charAt(0)), r: conv(c.charAt(1)), t: conv(c.charAt(2)), b: conv(c.charAt(3)), fill: null };
+    var m = /^bd\[(.{4})\](?:\|([A-Za-z0-9]+))?$/.exec(code);
+    var c = m ? m[1] : code.slice(3, 7);
+    var fillKey = m && m[2] ? m[2].toUpperCase() : '';
+    var fill = fillKey === 'F1' ? '#F1F1F1' : (fillKey === 'EA' ? '#EAEAEA' : null);
+    var conv = function (ch) {
+      if (ch === 'k') return 'SOLID|0.4';
+      if (ch === 't') return 'SOLID|0.12';
+      if (ch === 'd') return 'DOUBLE_SLIM|0.5';
+      return 'NONE';
+    };
+    var def = { id: FIXED_BF_COUNT + this.extraBdList.length + 1, l: conv(c.charAt(0)), r: conv(c.charAt(1)), t: conv(c.charAt(2)), b: conv(c.charAt(3)), fill: fill };
     this.extraBdList.push(def);
     this.extraBd[code] = def.id;
     return def.id;

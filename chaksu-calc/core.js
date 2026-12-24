@@ -218,8 +218,10 @@
 
   /* ---------- 직원 상세정보 헤더 인식 (2단계·3단계 공용) ---------- */
   var DETAIL_KEY_ORDER = ['name', 'position', 'grade', 'rrn', 'address', 'license', 'licenseNo', 'period', 'note', 'birth', 'licenseDate', 'education', 'career'];
-  // 헤더가 없을 때의 표준 열 순서 (위 DETAIL_KEY_ORDER 앞부분)
-  var DETAIL_STANDARD_ORDER = ['name', 'position', 'grade', 'rrn', 'address', 'license', 'licenseNo', 'period', 'note', 'birth', 'licenseDate', 'education', 'career'];
+  // 헤더가 없을 때의 표준 열 순서: 4열 표는 성명 | 직위 | 주민등록번호 | 참여기간
+  var DETAIL_STANDARD_ORDER = ['name', 'position', 'rrn', 'period'];
+  // 예전부터 쓰던 넓은 표(5열 이상, 헤더 없음)는 기존 순서를 그대로 유지한다.
+  var DETAIL_STANDARD_ORDER_WIDE = ['name', 'position', 'grade', 'rrn', 'address', 'license', 'licenseNo', 'period', 'note', 'birth', 'licenseDate', 'education', 'career'];
 
   function detailHeaderKey(raw) {
     var s = trim(raw).replace(/\s+/g, '').replace(/[()[\]{}·.\/:：\-_]/g, '');
@@ -378,7 +380,10 @@
     var hasHeader = headerIdx >= 0;
     if (!hasHeader) {
       colMap = {};
-      DETAIL_STANDARD_ORDER.forEach(function (k, idx) { colMap[k] = idx; });
+      var width = 0;
+      grid.forEach(function (row) { if (row && row.length > width) width = row.length; });
+      var order = width <= 4 ? DETAIL_STANDARD_ORDER : DETAIL_STANDARD_ORDER_WIDE;
+      order.forEach(function (k, idx) { colMap[k] = idx; });
     }
     var start = hasHeader ? headerIdx + 1 : 0;
     var records = [];
@@ -819,6 +824,59 @@
   //       bf:'none'|'box'|undefined, thBf:'F1'|'EA', inM:[l,r,t,b], outM:[l,r,t,b], pa:문단모양 }
   // 셀: { x:글자, ch:글자모양, p:문단모양, cs:열병합, rs:행병합, a:'l'|'r'|'c', hd:머리셀, bf:테두리이름 }
 
+  /* ---------- 보안각서 주민등록번호 마스킹: XXXXXX-Y****** ---------- */
+  // 뒷자리 첫 숫자까지만 남기고 나머지 6자리는 *로 가린다. (예: 700101-1******)
+  // 이미 700101-1****** 이면 그대로, 700101-******* 처럼 첫 숫자가 없으면 그대로 둔다.
+  function maskSecurityRrn(v) {
+    var s = trim(v);
+    if (!s) return '';
+    var m = s.match(/^(\d{6})\s*[-–]\s*(\d)/);
+    if (m) return m[1] + '-' + m[2] + '******';
+    var m2 = s.match(/^(\d{6})(\d)/);
+    if (m2) return m2[1] + '-' + m2[2] + '******';
+    return s;
+  }
+
+  /* ---------- 표 외곽 테두리: 바깥 4면 0.4mm 굵은 실선, 내부 0.12mm ----------
+   * 셀마다 bd[lrtb] 코드를 부여한다: k=0.4mm, t=0.12mm, d=헤더 아래 이중선 0.5mm
+   * 헤더 셀은 배경 채움 접미사(|F1, |EA)를 붙인다. */
+  function applyOuterBorder(tbl) {
+    var cols = tbl.cols || [1];
+    var nCols = cols.length;
+    var rows = tbl.rows || [];
+    var occ = [];
+    for (var ri = 0; ri < rows.length; ri++) { occ[ri] = []; for (var ci = 0; ci < nCols; ci++) occ[ri][ci] = false; }
+    var placed = [];
+    for (var r = 0; r < rows.length; r++) {
+      var cells = rows[r].cells || [];
+      var c = 0;
+      for (var k = 0; k < cells.length; k++) {
+        while (c < nCols && occ[r][c]) c++;
+        if (c >= nCols) break;
+        var cell = cells[k] || (cells[k] = {});
+        var cs = Math.max(1, Math.min(cell.cs || 1, nCols - c));
+        var rs = Math.max(1, Math.min(cell.rs || 1, rows.length - r));
+        placed.push({ cell: cell, row: r, col: c, cs: cs, rs: rs });
+        for (var dr = 0; dr < rs; dr++) {
+          for (var dc = 0; dc < cs; dc++) {
+            if (occ[r + dr]) occ[r + dr][c + dc] = true;
+          }
+        }
+        c += cs;
+      }
+    }
+    var fillKey = (tbl.thBf === 'EA') ? 'EA' : 'F1';
+    placed.forEach(function (p) {
+      var cell = p.cell;
+      var left = p.col === 0 ? 'k' : 't';
+      var right = p.col + p.cs >= nCols ? 'k' : 't';
+      var top = (p.row === 0 || cell.hd) ? 'k' : 't';
+      var bottom = (p.row + p.rs >= rows.length) ? 'k' : (cell.hd ? 'd' : 't');
+      cell.bf = 'bd[' + left + right + top + bottom + ']' + (cell.hd ? '|' + fillKey : '');
+    });
+    return tbl;
+  }
+
   function buildDoc(state) {
     var m = buildModel(state);
     var p = m.project;
@@ -1165,26 +1223,6 @@
       rsBlocks.push(T([7779, 1303, 28721], [
         { h: 1482, cells: [C(lp.licenseDate, { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(licText, { ch: 'resTd', a: 'l', p: 'tl160' })] }
       ], { w: 37803, bf: 'none', inM: [510, 510, 141, 141], outM: [138, 138, 138, 138] }));
-      // 경력증명서 PDF에서 불러온 주요 사업경력 (데이터가 있을 때만 추가, 최신 RESUME_PROJECT_MAX건까지)
-      var projList = Array.isArray(lp.projects) ? lp.projects : [];
-      if (projList.length) {
-        var shownProj = projList.slice(0, RESUME_PROJECT_MAX);
-        rsBlocks.push(B(14));
-        rsBlocks.push(P('h2', '주 요 사 업 경 력'));
-        var projRows = shownProj.map(function (pr) {
-          var per = projPeriodText(pr);
-          var extra = [pr.client, pr.task].filter(function (x) { return trim(x); }).join(' · ');
-          var txt = trim(pr.name) + (extra ? ' (' + extra + ')' : '');
-          return { h: 1482, cells: [
-            C(per, { ch: 'resOrg', p: 'tc160' }),
-            C(txt, { ch: 'resOrg', a: 'l', p: 'tl160' })
-          ] };
-        });
-        rsBlocks.push(T([8600, 38005], projRows, { w: 46605, bf: 'none', inM: [510, 510, 141, 141], outM: [138, 138, 138, 138] }));
-        var projTotal = lp.projectsTotal || projList.length;
-        var note = '※ 경력증명서 기술경력 ' + projTotal + '건 중 최신 ' + shownProj.length + '건을 표시했습니다.' + (projTotal > shownProj.length ? ' 나머지는 첨부한 경력증명서로 확인합니다.' : '');
-        rsBlocks.push(P('resNote', note));
-      }
       addPage('resume', '사업책임 이력서', 'resume', rsBlocks);
     } else {
       addPage('resume', '사업책임 이력서', 'resume', [
@@ -1239,7 +1277,7 @@
           C(pv.roleLabel, { ch: 'td10', p: 'tc160' }),
           C(pv.position, { ch: 'td10', p: 'tc160' }),
           C(pv.name, { ch: 'td10', p: 'tc160' }),
-          C(pv.rrn, { ch: 'td10', p: 'tc160' }),
+          C(maskSecurityRrn(pv.rrn), { ch: 'td10', p: 'tc160' }),
           C('', { ch: 'td10', p: 'tc160' }),
           C(pv.note, { ch: 'td10', a: 'l', p: 'tl160' })
         ] });
@@ -1248,6 +1286,7 @@
     if (!m.groups.length) {
       secRows.push({ h: 2311, cells: [C('참여자 명단을 입력하면 연명 보안각서 표가 자동으로 만들어집니다.', { cs: 7, ch: 'td10', p: 'tc160' })] });
     }
+    var secTbl = applyOuterBorder(T([6634, 8030, 5517, 7929, 8572, 5383, 4192], secRows, { w: 46257, thBf: 'F1', inM: [140, 140, 140, 140], outM: [0, 0, 0, 0] }));
     addPage('security-member', '참여자 연명 보안각서', 'security', [
       P('docTitleDotum', '〈보  안  각  서〉'),
       P('body', '본인은 ' + (m.submitDate ? fmtKoreanYMBody(m.submitDate) : '') + ' ' + withJosa(client, '과', '와') + ' 계약·체결한 『' + projectName + '』을 수행함에 있어 계약서 및 과업지시서상의 제반 보안사항을 철저히 이행할 것이며, 보안사항을 누설시켜 중대한 문제점이 발생하였을 시는 어떠한 책임이라도 질 것임을 서약합니다.'),
@@ -1255,7 +1294,7 @@
       P('dateRight', m.submitDate ? fmtKoreanYMBody(m.submitDate) : ''),
       B(12),
       P('body130', (splitCorp(companyName)[0] || '') + splitCorp(companyName)[1]),
-      T([6634, 8030, 5517, 7929, 8572, 5383, 4192], secRows, { w: 46257, thBf: 'F1', inM: [140, 140, 140, 140], outM: [0, 0, 0, 0] }),
+      secTbl,
       B(24),
       clientLine()
     ]);
@@ -1289,6 +1328,7 @@
       rosterRows.push({ h: 2864, cells: [C('참여자 명단을 입력하면 과업참여기술자 명단 표가 자동으로 만들어집니다.', { cs: 7, ch: 'td10', p: 'tc160' })] });
     }
     var rosterPeriod = (m.startDate || m.endDate) ? (fmtDash(m.startDate).replace(/-/g, '.') + '. ∼ ' + fmtDash(m.endDate).replace(/-/g, '.') + '.') : '';
+    var rosterTbl = applyOuterBorder(T([6033, 8091, 7386, 4184, 7629, 9693, 3296], rosterRows, { w: 46312, thBf: 'EA', inM: [140, 140, 140, 140], outM: [140, 140, 140, 140] }));
     addPage('roster', '과업참여기술자 명단', 'roster', [
       B(24),
       P('docTitle', '〈과업참여기술자 명단〉'),
@@ -1297,7 +1337,7 @@
         { x: '용  역  기  간 : ' + rosterPeriod + '        ', ch: 'body' },
         { x: companyName, ch: 'rosterCo' }
       ] }),
-      T([6033, 8091, 7386, 4184, 7629, 9693, 3296], rosterRows, { w: 46312, thBf: 'EA', inM: [140, 140, 140, 140], outM: [140, 140, 140, 140] }),
+      rosterTbl,
       clientLine()
     ]);
 
@@ -1320,10 +1360,11 @@
       for (var k = 0; k < 2 * monthN; k++) cells.push(C('', { ch: 'schTd', p: 'tc100' }));
       schRows.push({ h: 2501, cells: cells });
     });
+    var schTbl = applyOuterBorder(T(schCols, schRows, { w: 45805, thBf: 'EA', inM: [0, 0, 0, 0], outM: [141, 141, 141, 141] }));
     addPage('schedule', '예정공정표', 'schedule', [
       P('docTitle', '예  정  공  정  표'),
       B(14),
-      T(schCols, schRows, { w: 45805, thBf: 'EA', inM: [0, 0, 0, 0], outM: [141, 141, 141, 141] })
+      schTbl
     ]);
 
     /* 12. 설계내역서 */
@@ -1909,7 +1950,6 @@
     if (!lic) notes.push('국가기술자격 정보를 찾지 못했습니다.');
     if (!eduLines.length) notes.push('학력 정보를 찾지 못했습니다.');
     if (!careerLines.length) notes.push('근무처(경력) 정보를 찾지 못했습니다.');
-    if (!projects.length) notes.push('기술경력(사업경력)을 찾지 못했습니다.');
     return { fields: fields, notes: notes, projectsTotal: total, licenses: s.licenses || [], summary: s };
   }
 
@@ -2069,6 +2109,8 @@
     applyDetailRecords: applyDetailRecords,
     addUnmatchedRecords: addUnmatchedRecords,
     DETAIL_STANDARD_ORDER: DETAIL_STANDARD_ORDER,
+    DETAIL_STANDARD_ORDER_WIDE: DETAIL_STANDARD_ORDER_WIDE,
+    maskSecurityRrn: maskSecurityRrn,
     reconstructPdfLines: reconstructPdfLines,
     parseContractLines: parseContractLines,
     suggestClient: suggestClient,

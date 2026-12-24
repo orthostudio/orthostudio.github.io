@@ -93,6 +93,7 @@
 .ck-pdf-status { margin-top: 10px; border-radius: 8px; padding: 10px 12px; font-size: 12.5px; line-height: 1.65; background: var(--surface); border: 1px solid var(--line); color: var(--ink-2); }
 .ck-pdf-status.is-ok { border-color: var(--ck-ok-bd); background: var(--ck-ok-bg); color: var(--ck-ok); }
 .ck-pdf-status.is-error { border-color: var(--ck-bad-bd); background: var(--ck-bad-bg); color: var(--ck-bad); }
+.ck-pdf-status.is-warn { border-color: var(--ck-warn-bd); background: var(--ck-warn-bg); color: var(--ck-warn); }
 .ck-pdf-status strong { display: block; font-size: 13px; margin-bottom: 2px; }
 .ck-pdf-status ul { margin: 6px 0 0; padding-left: 18px; }
 .ck-pdf-status li { margin: 1px 0; }
@@ -109,6 +110,8 @@
 .ck-label { display: block; font-size: 12.5px; font-weight: 700; color: var(--ink-2); margin: 6px 0 5px; line-height: 1.5; }
 .ck-paste-area { width: 100%; font: inherit; font-size: 12.5px; line-height: 1.6; color: var(--ink); background: var(--surface-soft); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; resize: vertical; }
 .ck-paste-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+.ck-sample-xlsx { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.ck-sample-xlsx-label { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
 .ck-parse-status { font-size: 12px; line-height: 1.5; color: var(--muted); }
 .ck-parse-status.is-ok { color: var(--ck-ok); font-weight: 600; }
 .ck-parse-status.is-error { color: var(--ck-bad); font-weight: 600; }
