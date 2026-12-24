@@ -163,14 +163,30 @@
       setParseStatus('표에서 참여자 행을 찾지 못했습니다. 책임분야·성명 열이 있는 표인지 확인해 주세요.', 'is-error');
       return false;
     }
-    state.rows = rows;
+    var detailRecs = [];
+    rows.forEach(function (r) {
+      if (r.detail) {
+        var rec = {};
+        Object.keys(r.detail).forEach(function (k) { rec[k] = r.detail[k]; });
+        rec.name = r.name;
+        detailRecs.push(rec);
+      }
+    });
+    // 표에 함께 붙여넣은 상세 열(직위·등급·주민번호·자격증 등)을 직원 상세정보에 반영
+    var detailMsg = '';
+    if (detailRecs.length) {
+      var dres = Core.applyDetailRecords(state, detailRecs);
+      if (dres.matched.length) detailMsg = ' · 표의 상세 열 ' + dres.matched.length + '명 반영(' + dres.updatedFields + '개 항목)';
+    }
+    state.rows = rows.map(function (r) { return { field: r.field, name: r.name, role: r.role }; });
     renderRows();
     renderPeople();
     refreshDerived();
     var leadN = rows.filter(function (r) { return r.role === 'lead'; }).length;
     var flN = rows.filter(function (r) { return r.role === 'fieldlead'; }).length;
     var mN = rows.filter(function (r) { return r.role === 'member'; }).length;
-    setParseStatus(rows.length + '행 파싱 완료 — 사업책임 ' + leadN + ' · 분책 ' + flN + ' · 분참 ' + mN + ' (빈 분야는 직전 분야 자동 상속)', 'is-ok');
+    setParseStatus(rows.length + '행 파싱 완료 — 사업책임 ' + leadN + ' · 분책 ' + flN + ' · 분참 ' + mN + ' (빈 분야는 직전 분야 자동 상속)' + detailMsg, 'is-ok');
+    if (detailMsg) saveStateNow();
     return true;
   }
   function setParseStatus(text, cls) {
@@ -392,6 +408,114 @@
     });
   }
 
+  /* ---------------- STEP 3: 직원 상세정보 표 붙여넣기 ---------------- */
+  var DETAIL_TEMPLATE = [
+    '성명\t직위\t기술등급\t주민등록번호\t현 주소\t자격증 및 등록번호\t참여기간\t비고',
+    '홍길동\t부사장\t특급\t700101-1******\t○○특별시 ○○구 ○○로 00\t토목기사 00000000000A\t\t',
+    '김영희\t전무\t특급\t750303-2******\t○○특별시 ○○구 ○○로 00\t토목기사 10000000001B\t\t',
+    '이철수\t이사\t중급\t850505-1******\t○○특별시 ○○구 ○○로 00\t토목기사 11000000002C\t\t'
+  ].join('\n');
+  var detailPasteArea = $('detailPasteArea');
+  var detailCache = null;
+  var detailUnmatched = [];
+  $('detailTemplateText').textContent = DETAIL_TEMPLATE;
+
+  function setDetailStatus(text, cls) {
+    var el = $('detailParseStatus');
+    el.textContent = text || '';
+    el.className = 'ck-parse-status' + (cls ? ' ' + cls : '');
+  }
+  function gridToTsv(grid) {
+    return grid.map(function (r) { return r.join('\t'); }).join('\n');
+  }
+  detailPasteArea.addEventListener('paste', function (e) {
+    var cd = e.clipboardData || window.clipboardData;
+    if (!cd) return;
+    var html = '', text = '';
+    try { html = cd.getData('text/html') || ''; text = cd.getData('text/plain') || ''; } catch (err) { return; }
+    var grid = null;
+    if (html) grid = Core.parseHtmlTable(html);
+    if (!grid && text) grid = Core.parseTSV(text);
+    if (grid) {
+      e.preventDefault();
+      detailPasteArea.value = text || gridToTsv(grid);
+      detailCache = { text: detailPasteArea.value, grid: grid };
+      setDetailStatus('표를 읽었습니다. 「상세정보 일괄 반영」을 누르면 명단과 매칭해 채웁니다.', '');
+    }
+  });
+  detailPasteArea.addEventListener('input', function () { detailCache = null; });
+
+  function applyDetailGrid(grid) {
+    var parsed = Core.parseDetailGrid(grid);
+    if (!parsed.records.length) {
+      setDetailStatus('표에서 직원 행을 찾지 못했습니다. 성명(이름) 열이 있는지, 헤더 없이 붙여넣었다면 표준 열 순서인지 확인해 주세요.', 'is-error');
+      return;
+    }
+    var res = Core.applyDetailRecords(state, parsed.records);
+    detailUnmatched = res.unmatched;
+    renderPeople();
+    // 반영된 직원 칸은 펼쳐서 바로 확인할 수 있게 한다.
+    peopleList.querySelectorAll('details.ck-person').forEach(function (d) {
+      if (res.matchedMap[d.dataset.name]) d.open = true;
+    });
+    refreshDerived();
+    saveStateNow();
+    var msg;
+    if (res.matched.length) {
+      msg = '✓ ' + res.matched.length + '명 매칭 · ' + res.updatedFields + '개 항목 반영 (' + (parsed.hasHeader ? '헤더 자동 인식' : '헤더 없음 → 표준 열 순서 적용') + ')';
+    } else {
+      msg = '2단계 명단과 일치하는 이름이 없습니다.';
+    }
+    if (res.unmatched.length) {
+      msg += ' · 명단에 없는 이름 ' + res.unmatched.length + '명 (' + res.unmatched.map(function (x) { return x.name; }).join(', ') + ')';
+    }
+    setDetailStatus(msg, res.matched.length ? (res.unmatched.length ? 'is-warn' : 'is-ok') : 'is-error');
+    var addBtn = $('btnAddUnmatched');
+    if (res.unmatched.length) {
+      addBtn.hidden = false;
+      addBtn.textContent = '명단에 없는 ' + res.unmatched.length + '명 참여자로 추가';
+    } else {
+      addBtn.hidden = true;
+    }
+  }
+
+  $('btnApplyDetails').addEventListener('click', function () {
+    var text = detailPasteArea.value;
+    if (!trim(text)) { setDetailStatus('먼저 붙여넣은 표가 없습니다. 한글·엑셀에서 표를 복사해 붙여넣어 주세요.', 'is-error'); return; }
+    var grid = null;
+    if (detailCache && detailCache.text === text) grid = detailCache.grid;
+    if (!grid) grid = Core.parseTSV(text);
+    applyDetailGrid(grid);
+  });
+  $('btnDetailTemplate').addEventListener('click', function () {
+    var box = $('detailTemplateBox');
+    box.hidden = !box.hidden;
+    var copyPromise = null;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) copyPromise = navigator.clipboard.writeText(DETAIL_TEMPLATE);
+    } catch (e) { copyPromise = null; }
+    if (copyPromise && copyPromise.then) {
+      copyPromise.then(function () {
+        setDetailStatus('컬럼 예시를 열고 템플릿(헤더 포함 TSV)을 클립보드에 복사했습니다. 엑셀에 붙여넣어 쓰세요.', 'is-ok');
+      }).catch(function () {
+        setDetailStatus('컬럼 예시를 열었습니다. 아래 텍스트를 복사해 쓰세요.', '');
+      });
+    } else {
+      setDetailStatus('컬럼 예시를 열었습니다. 아래 텍스트를 복사해 쓰세요.', '');
+    }
+  });
+  $('btnAddUnmatched').addEventListener('click', function () {
+    if (!detailUnmatched.length) return;
+    var added = Core.addUnmatchedRecords(state, detailUnmatched);
+    detailUnmatched = [];
+    $('btnAddUnmatched').hidden = true;
+    renderRows();
+    renderPeople();
+    refreshDerived();
+    saveStateNow();
+    setDetailStatus('명단에 없는 ' + added.length + '명을 참여자로 추가하고 상세정보를 채웠습니다: ' + added.join(', '), 'is-ok');
+  });
+
   /* ---------------- STEP 4: 예정공정표 ---------------- */
   $('ganttInput').addEventListener('input', function () {
     state.gantt = $('ganttInput').value;
@@ -465,14 +589,21 @@
 
   function cellClasses(cell) {
     var cls = [];
+    if (cell.ch) cls.push('ch-' + cell.ch);
     if (cell.hd) cls.push('td-hd');
     if (cell.a === 'l') cls.push('a-l');
     if (cell.a === 'r') cls.push('a-r');
-    if (cell.sz === 'xs') cls.push('sz-xs');
-    else if (cell.sz === 'sm') cls.push('sz-sm');
-    else if (cell.sz === 'base') cls.push('sz-base');
-    else if (cell.sz === 'bodyB') cls.push('sz-bodyB');
+    if (cell.bf) cls.push('bf-' + cell.bf);
     return cls.join(' ');
+  }
+  function cellParaClass(cell) {
+    var p = cell.p;
+    if (!p) p = cell.a === 'l' ? 'tl160' : (cell.a === 'r' ? 'tr160' : 'tc160');
+    return 'p-' + p;
+  }
+  function blankChPt(ch) {
+    var m = /^blk(\d+)$/.exec(ch || '');
+    return m ? Math.max(1, +m[1]) : 0;
   }
   function tableHtml(tbl) {
     var cols = (tbl.cols && tbl.cols.length) ? tbl.cols : [1];
@@ -480,7 +611,19 @@
     var sum = 0;
     cols.forEach(function (c) { sum += Math.max(0, Number(c) || 0); });
     if (sum <= 0) sum = nCols;
-    var html = '<table class="ck-tbl' + (tbl.bf === 'line' ? ' is-line' : '') + '"><colgroup>';
+    var totalW = tbl.w || 46490;
+    var inM = tbl.inM || [360, 360, 141, 141];
+    var outM = tbl.outM || [140, 140, 140, 140];
+    var cls = 'ck-tbl';
+    if (tbl.bf === 'none') cls += ' is-none';
+    else if (tbl.bf === 'box') cls += ' is-box';
+    if (tbl.pa === 'center160') cls += ' is-center';
+    else if (tbl.pa === 'right160') cls += ' is-right';
+    var style = 'width:' + (totalW / 46490 * 100).toFixed(3) + '%;' +
+      '--ck-pl:' + (inM[0] / 1200).toFixed(3) + 'em;--ck-pr:' + (inM[1] / 1200).toFixed(3) + 'em;' +
+      '--ck-pt:' + (inM[2] / 1200).toFixed(3) + 'em;--ck-pb:' + (inM[3] / 1200).toFixed(3) + 'em;' +
+      'margin-top:' + (outM[2] / 1200).toFixed(3) + 'em;margin-bottom:' + (outM[3] / 1200).toFixed(3) + 'em;';
+    var html = '<table class="' + cls + '" style="' + style + '"><colgroup>';
     cols.forEach(function (c) {
       html += '<col style="width:' + (Math.max(0, Number(c) || 0) / sum * 100).toFixed(3) + '%">';
     });
@@ -491,7 +634,7 @@
     for (var r = 0; r < rows.length; r++) {
       var cells = rows[r].cells || [];
       var c = 0;
-      var trH = rows[r].h ? Math.max(1.5, rows[r].h / 100 / 10.5) : 0;
+      var trH = rows[r].h ? rows[r].h / 1200 : 0;
       html += '<tr' + (trH ? ' style="height:' + trH.toFixed(2) + 'em"' : '') + '>';
       for (var k = 0; k < cells.length; k++) {
         while (c < nCols && occupied[r][c]) c++;
@@ -508,8 +651,17 @@
         var inner = text !== ''
           ? escHtml(text).replace(/\n/g, '<br>')
           : '&nbsp;';
+        var ccls = cellClasses(cell) + ' ' + cellParaClass(cell);
+        if (cell.hd && !cell.bf) {
+          ccls += (tbl.thBf === 'EA' ? ' th-ea' : ' th-f1');
+          if (c === 0) ccls += ' th-l';
+          if (c + cs >= nCols) ccls += ' th-r';
+        }
+        var cstyle = '';
+        var bpt = blankChPt(cell.ch);
+        if (bpt) cstyle = ' style="font-size:' + (bpt / 12).toFixed(3) + 'em;line-height:1"';
         html += '<td' + (cs > 1 ? ' colspan="' + cs + '"' : '') + (rs > 1 ? ' rowspan="' + rs + '"' : '') +
-          ' class="' + cellClasses(cell) + '">' + inner + '</td>';
+          ' class="' + ccls + '"' + cstyle + '>' + inner + '</td>';
         c += cs;
       }
       html += '</tr>';
@@ -520,10 +672,11 @@
   function blockHtml(bl) {
     if (bl.t === 'p') {
       if (bl.s === 'blank') {
-        var hEm = Math.max(0.2, (bl.size || 8) * 0.153).toFixed(2);
-        return '<p class="ck-p s-blank" style="height:' + hEm + 'em"></p>';
+        // 높이는 시트 기본 글자 크기 기준 em — font-size를 바꾸면 em이 두 번 곱해지므로 쓰지 않는다.
+        var em = (bl.size || 12) / 12;
+        return '<p class="ck-p s-blank" style="height:' + em.toFixed(3) + 'em"></p>';
       }
-      return '<p class="ck-p s-' + bl.s + '">' + escHtml(bl.text || '') + '</p>';
+      return '<p class="ck-p s-' + bl.s + '">' + escHtml(bl.text || '').replace(/\n/g, '<br>') + '</p>';
     }
     if (bl.t === 'table') return tableHtml(bl);
     return '';

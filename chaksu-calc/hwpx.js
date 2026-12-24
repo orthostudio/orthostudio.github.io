@@ -1,6 +1,9 @@
 /* River Studio · 착수계 자동화 — HWPX(한글 OWPML) 생성기 (외부 라이브러리 없음)
  * - ChaksuCore.buildDoc(state)의 문서 블록 모델을 OWPML XML로 변환하고
  * - 자체 ZIP 작성기(무압축 store)로 .hwpx 패키지를 만든다.
+ * - 글꼴·크기·자간·장평·줄간격·문단 여백·표 너비/열너비/행높이/셀여백/테두리는
+ *   업무에서 쓰는 착수계 서식(HWP5)에서 뽑은 수치를 그대로 반영한다.
+ *   (실제 인명·회사명·주소 등 개인정보는 들어가지 않는다 — 서식 수치만 사용)
  * 브라우저: ChaksuHwpx.build(state) → Uint8Array
  * 테스트:  ChaksuHwpx.buildFromDoc(doc) / _internals
  */
@@ -27,146 +30,260 @@
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
-  function escAttr(s) {
-    return esc(s).replace(/"/g, '&quot;');
-  }
 
-  /* ---------- 글자/문단 스타일 정의 ---------- */
-  // [name, height(0.01pt), font(0=함초롬돋움,1=함초롬바탕), bold, color]
+  /* ---------- 글꼴 정의 (원본 서식에서 쓰인 글꼴만 추림) ---------- */
+  // id 순서는 header의 fontfaces/fontRef id와 같다.
+  var FONTS = [
+    { name: '휴먼명조', type: 'TTF', ti: 'familyType="FCAT_GOTHIC" weight="5" proportion="4" contrast="0" strokeVariation="1" armStyle="1" letterform="1" midline="1" xHeight="1"' },
+    { name: '한양신명조', type: 'HFT', ti: 'familyType="FCAT_MYUNGJO" weight="0" proportion="0" contrast="0" strokeVariation="0" armStyle="0" letterform="0" midline="0" xHeight="0"' },
+    { name: 'HY울릉도M', type: 'TTF', ti: 'familyType="FCAT_GOTHIC" weight="6" proportion="0" contrast="0" strokeVariation="1" armStyle="1" letterform="1" midline="1" xHeight="1"' },
+    { name: '맑은 고딕', type: 'TTF', ti: 'familyType="FCAT_GOTHIC" weight="5" proportion="3" contrast="2" strokeVariation="0" armStyle="0" letterform="2" midline="0" xHeight="4"' },
+    { name: '한양중고딕', type: 'HFT', ti: 'familyType="FCAT_GOTHIC" weight="0" proportion="0" contrast="0" strokeVariation="0" armStyle="0" letterform="0" midline="0" xHeight="0"' },
+    { name: 'HY그래픽M', type: 'TTF', ti: 'familyType="FCAT_GOTHIC" weight="6" proportion="0" contrast="0" strokeVariation="1" armStyle="1" letterform="1" midline="1" xHeight="1"' },
+    { name: '돋움', type: 'TTF', ti: 'familyType="FCAT_GOTHIC" weight="6" proportion="0" contrast="0" strokeVariation="1" armStyle="1" letterform="1" midline="1" xHeight="1"' },
+    { name: '굴림', type: 'TTF', ti: 'familyType="FCAT_GOTHIC" weight="6" proportion="0" contrast="0" strokeVariation="1" armStyle="1" letterform="1" midline="1" xHeight="1"' }
+  ];
+  var FONT_ID = {
+    '휴먼명조': 0, '한양신명조': 1, 'HY울릉도M': 2, '맑은 고딕': 3,
+    '한양중고딕': 4, 'HY그래픽M': 5, '돋움': 6, '굴림': 7
+  };
+
+  /* ---------- 글자 모양 ---------- */
+  // o: {sp(자간 %), ratio(장평 %), rel(상대크기 %), c(색), ul(밑줄)}
   var CH_DEFS = [
-    ['base', 1000, 1, 0],
-    ['baseB', 1000, 1, 1],
-    ['body', 1100, 1, 0],
-    ['bodyB', 1100, 1, 1],
-    ['sm', 900, 1, 0],
-    ['smB', 900, 1, 1],
-    ['xs', 850, 1, 0],
-    ['xsB', 850, 1, 1],
-    ['h2', 1200, 0, 1],
-    ['h3', 1000, 0, 1],
-    ['b13', 1300, 1, 1],
-    ['b14', 1400, 1, 0],
-    ['b16', 1600, 1, 1],
-    ['b18', 1800, 1, 1],
-    ['b24', 2400, 1, 1],
-    ['b30', 3000, 1, 1],
-    ['note', 900, 1, 0, '#555555'],
-    ['g10', 1000, 0, 0],
-    ['g11B', 1100, 0, 1],
-    ['b12B', 1200, 1, 1],
-    ['blk4', 400, 1, 0],
-    ['blk8', 800, 1, 0],
-    ['blk14', 1400, 1, 0],
-    ['blk20', 2000, 1, 0],
-    ['blk28', 2800, 1, 0],
-    ['blk40', 4000, 1, 0],
-    ['th', 850, 0, 1],
-    ['b14B', 1400, 1, 1],
-    ['b12B2', 1200, 1, 1],
-    ['b16N', 1600, 1, 0],
-    ['b10B', 1000, 1, 1]
+    { n: 'base', pt: 12, f: 0 },
+    { n: 'coverProject', pt: 20, f: 2 },
+    { n: 'coverTitle', pt: 30, f: 2, sp: -13 },
+    { n: 'coverDate', pt: 22, f: 4, b: 1 },
+    { n: 'tocTitle', pt: 20, f: 2 },
+    { n: 'tocItem', pt: 15, f: 2 },
+    { n: 'docTitle', pt: 24, f: 0, b: 1 },
+    { n: 'docTitleDotum', pt: 24, f: 6, b: 1 },
+    { n: 'securityTitle', pt: 20, f: 0, b: 1 },
+    { n: 'divider', pt: 28, f: 2, b: 1 },
+    { n: 'resumeTitle', pt: 22, f: 1, b: 1 },
+    { n: 'formB', pt: 12, f: 0, b: 1 },
+    { n: 'body', pt: 12, f: 0 },
+    { n: 'submitStmt', pt: 15, f: 0, b: 1 },
+    { n: 'dateBold', pt: 12, f: 0, b: 1 },
+    { n: 'certLine', pt: 30, f: 0, b: 1, sp: -10 },
+    { n: 'client', pt: 16, f: 0, b: 1, sp: -10 },
+    { n: 'signLabel', pt: 11, f: 0, b: 1 },
+    { n: 'td10', pt: 10, f: 0 },
+    { n: 'th11', pt: 11, f: 0, b: 1 },
+    { n: 'orgTh', pt: 11, f: 3, b: 1 },
+    { n: 'orgTdB', pt: 10, f: 3, b: 1, sp: -22 },
+    { n: 'orgTd', pt: 10, f: 3, sp: -15 },
+    { n: 'schTh', pt: 11, f: 3, b: 1 },
+    { n: 'schTd', pt: 10, f: 3 },
+    { n: 'resTd', pt: 12, f: 1 },
+    { n: 'resOrg', pt: 10, f: 7 },
+    { n: 'boxTitle', pt: 11, f: 5, b: 1 },
+    { n: 'certCopyTitle', pt: 16, f: 1, b: 1 },
+    { n: 'td12', pt: 12, f: 0 }
   ];
+  // 빈 줄(간격)용 글자 크기 — B(pt) 그대로 한 줄 높이가 되도록 100% 줄간격 문단과 쓴다.
+  var BLANK_SIZES = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88, 92, 96, 100, 104, 108, 112, 116, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 210, 220, 230, 240];
+  var CH_BY_NAME = {};
   var CH_ID = {};
-  CH_DEFS.forEach(function (d, i) { CH_ID[d[0]] = i; });
+  CH_DEFS.forEach(function (d) { d.b = d.b ? 1 : 0; });
+  BLANK_SIZES.forEach(function (s) { CH_DEFS.push({ n: 'blk' + s, pt: s, f: 0, b: 0, blankPt: s }); });
+  CH_DEFS.forEach(function (d, i) {
+    CH_BY_NAME[d.n] = d;
+    CH_ID[d.n] = i;
+  });
 
-  // [id, align, lineSpacing%]
+  /* ---------- 문단 모양 ---------- */
+  // a: 가로 정렬, v: 세로 정렬, ls: 줄간격(%), m: [intent,left,right,prev,next] (HWPUNIT)
   var PARA_DEFS = [
-    ['LEFT', 160],     // 0
-    ['CENTER', 160],   // 1
-    ['RIGHT', 160],    // 2
-    ['JUSTIFY', 170],  // 3
-    ['CENTER', 130],   // 4 table center
-    ['LEFT', 130],     // 5 table left
-    ['RIGHT', 130],    // 6 table right
-    ['LEFT', 145],     // 7 toc
-    ['CENTER', 130],   // 8 title/divider
-    ['LEFT', 180],     // 9 body/form
-    ['CENTER', 180],   // 10 cover
-    ['RIGHT', 150]     // 11
+    { n: 'left160', a: 'LEFT', ls: 160 },
+    { n: 'center160', a: 'CENTER', ls: 160 },
+    { n: 'center150', a: 'CENTER', ls: 150 },
+    { n: 'center200', a: 'CENTER', ls: 200 },
+    { n: 'center220', a: 'CENTER', ls: 220 },
+    { n: 'center250', a: 'CENTER', ls: 250 },
+    { n: 'center300', a: 'CENTER', ls: 300 },
+    { n: 'center155', a: 'CENTER', ls: 155 },
+    { n: 'center180', a: 'CENTER', ls: 180 },
+    { n: 'distribute200', a: 'DISTRIBUTE', ls: 200 },
+    { n: 'justify280', a: 'JUSTIFY', ls: 280 },
+    { n: 'justify250', a: 'JUSTIFY', ls: 250 },
+    { n: 'justify200', a: 'JUSTIFY', ls: 200 },
+    { n: 'justify130', a: 'JUSTIFY', ls: 130 },
+    { n: 'right200', a: 'RIGHT', ls: 200 },
+    { n: 'right160', a: 'RIGHT', ls: 160 },
+    { n: 'tocMain', a: 'LEFT', ls: 250, m: [0, 12000, 0, 0, 0] },
+    { n: 'tocSub', a: 'LEFT', ls: 220, m: [0, 12000, 0, 0, 0] },
+    { n: 'tocField', a: 'LEFT', ls: 200, m: [0, 16000, 0, 0, 0] },
+    { n: 'divider', a: 'CENTER', ls: 160, m: [0, 0, 0, 25000, 1416] },
+    { n: 'seonimLine', a: 'JUSTIFY', ls: 180 },
+    { n: 'seonimIndent', a: 'JUSTIFY', ls: 180, m: [0, 7500, 0, 0, 0] },
+    { n: 'tc160', a: 'CENTER', v: 'CENTER', ls: 160 },
+    { n: 'tl160', a: 'LEFT', v: 'CENTER', ls: 160 },
+    { n: 'tr160', a: 'RIGHT', v: 'CENTER', ls: 160 },
+    { n: 'tc100', a: 'CENTER', v: 'CENTER', ls: 100, snap: '1' },
+    { n: 'tl100', a: 'LEFT', v: 'CENTER', ls: 100, snap: '1' },
+    { n: 'tc200', a: 'CENTER', v: 'CENTER', ls: 200 },
+    { n: 'tr200', a: 'RIGHT', v: 'CENTER', ls: 200 },
+    { n: 'left100', a: 'LEFT', ls: 100 },
+    { n: 'center100', a: 'CENTER', ls: 100 }
   ];
-  var PARA_ID = {
-    left: 0, center: 1, right: 2, justify: 3,
-    tc: 4, tl: 5, tr: 6, toc: 7, title: 8, body: 9, cover: 10, rightTight: 11
-  };
+  var PARA_ID = {};
+  PARA_DEFS.forEach(function (d, i) { PARA_ID[d.n] = i; });
 
+  // 문서 블록 스타일 이름 → { c: 글자모양, p: 문단모양 }
   var STYLE = {
-    coverProject: { c: 'b16', p: 'cover' },
-    coverTitle: { c: 'b30', p: 'title' },
-    coverDate: { c: 'b14', p: 'cover' },
-    docTitle: { c: 'b18', p: 'center' },
-    tocTitle: { c: 'b18', p: 'center' },
-    tocItem: { c: 'body', p: 'toc' },
-    divider: { c: 'b24', p: 'title' },
-    h2: { c: 'h2', p: 'left' },
-    h3: { c: 'h3', p: 'left' },
-    body: { c: 'body', p: 'body' },
-    bodyB: { c: 'bodyB', p: 'body' },
-    bodyCenter: { c: 'body', p: 'center' },
-    center: { c: 'body', p: 'center' },
-    centerB: { c: 'bodyB', p: 'center' },
-    company: { c: 'b12B', p: 'center' },
-    client: { c: 'b14B', p: 'center' },
-    certLine: { c: 'b14B', p: 'center' },
-    right: { c: 'base', p: 'rightTight' },
-    small: { c: 'sm', p: 'left' },
-    note: { c: 'note', p: 'left' },
-    form: { c: 'body', p: 'body' },
-    formB: { c: 'bodyB', p: 'body' },
-    blank: { c: 'blk8', p: 'left' }
+    coverProject: { c: 'coverProject', p: 'distribute200' },
+    coverTitle: { c: 'coverTitle', p: 'distribute200' },
+    coverDate: { c: 'coverDate', p: 'center200' },
+    tocTitle: { c: 'tocTitle', p: 'center160' },
+    tocMain: { c: 'tocItem', p: 'tocMain' },
+    tocSub: { c: 'tocItem', p: 'tocSub' },
+    tocField: { c: 'tocItem', p: 'tocField' },
+    docTitle: { c: 'docTitle', p: 'center160' },
+    docTitleDotum: { c: 'docTitleDotum', p: 'center220' },
+    securityTitle: { c: 'securityTitle', p: 'center200' },
+    divider: { c: 'divider', p: 'divider' },
+    resumeTitle: { c: 'resumeTitle', p: 'center155' },
+    resumeH1: { c: 'resumeTitle', p: 'center155' },
+    h2: { c: 'resumeTitle', p: 'center180' },
+    formB: { c: 'formB', p: 'justify280' },
+    seonimLine: { c: 'body', p: 'seonimLine' },
+    seonimIndent: { c: 'body', p: 'seonimIndent' },
+    body280: { c: 'body', p: 'justify280' },
+    body: { c: 'body', p: 'justify200' },
+    body250: { c: 'body', p: 'justify250' },
+    body130: { c: 'body', p: 'justify130' },
+    rosterLine: { c: 'body', p: 'justify200' },
+    rosterLine130: { c: 'body', p: 'justify130' },
+    submitStmt: { c: 'submitStmt', p: 'center250' },
+    dateBold: { c: 'dateBold', p: 'center200' },
+    dateRight: { c: 'body', p: 'right200' },
+    certLine: { c: 'certLine', p: 'center200' },
+    client: { c: 'client', p: 'justify200' }
   };
-  var BLANK_CHAR = { 4: 'blk4', 8: 'blk8', 14: 'blk14', 20: 'blk20', 28: 'blk28', 40: 'blk40' };
 
   function fontFacesXml() {
     var langs = ['HANGUL', 'LATIN', 'HANJA', 'JAPANESE', 'OTHER', 'SYMBOL', 'USER'];
     var out = ['<hh:fontfaces itemCnt="7">'];
     langs.forEach(function (lang) {
-      out.push('<hh:fontface lang="' + lang + '" fontCnt="2">');
-      out.push('<hh:font id="0" face="함초롬돋움" type="TTF" isEmbedded="0"><hh:typeInfo familyType="FCAT_GOTHIC" weight="6" proportion="4" contrast="0" strokeVariation="1" armStyle="1" letterform="1" midline="1" xHeight="1"/></hh:font>');
-      out.push('<hh:font id="1" face="함초롬바탕" type="TTF" isEmbedded="0"><hh:typeInfo familyType="FCAT_GOTHIC" weight="6" proportion="4" contrast="0" strokeVariation="1" armStyle="1" letterform="1" midline="1" xHeight="1"/></hh:font>');
+      out.push('<hh:fontface lang="' + lang + '" fontCnt="' + FONTS.length + '">');
+      FONTS.forEach(function (f, i) {
+        out.push('<hh:font id="' + i + '" face="' + esc(f.name) + '" type="' + f.type + '" isEmbedded="0"><hh:typeInfo ' + f.ti + '/></hh:font>');
+      });
       out.push('</hh:fontface>');
     });
     out.push('</hh:fontfaces>');
     return out.join('');
   }
 
+  /* ---------- 테두리/배경 ---------- */
+  var BF = {
+    none: 1, noneBase: 2, grid12: 3,
+    thF1: 4, thF1L: 5, thF1R: 6,
+    thEA: 7, thEA_L: 8, thEA_R: 9,
+    barCC: 10, barCC_B: 11, box40: 12
+  };
+  var BORDER_FILLS = [
+    [1, ['NONE', 'NONE', 'NONE', 'NONE'], null],
+    [2, ['NONE', 'NONE', 'NONE', 'NONE'], null],
+    [3, ['SOLID', 'SOLID', 'SOLID', 'SOLID'], null],
+    [4, ['SOLID', 'SOLID', 'SOLID|0.4|DOUBLE', 'DOUBLE_SLIM'], '#F1F1F1'],
+    [5, ['SOLID', 'SOLID', 'SOLID|0.4|DOUBLE', 'DOUBLE_SLIM'], '#F1F1F1'],
+    [6, ['SOLID', 'SOLID', 'SOLID|0.4|DOUBLE', 'DOUBLE_SLIM'], '#F1F1F1'],
+    [7, ['SOLID', 'SOLID', 'SOLID|0.4|DOUBLE', 'DOUBLE_SLIM'], '#EAEAEA'],
+    [8, ['SOLID', 'SOLID', 'SOLID|0.4|DOUBLE', 'DOUBLE_SLIM'], '#EAEAEA'],
+    [9, ['SOLID', 'SOLID', 'SOLID|0.4|DOUBLE', 'DOUBLE_SLIM'], '#EAEAEA'],
+    [10, ['NONE', 'NONE', 'NONE', 'NONE'], '#CCCCCC'],
+    [11, ['NONE', 'NONE', 'NONE', 'SOLID|0.4'], '#CCCCCC'],
+    [12, ['SOLID|0.4', 'SOLID|0.4', 'SOLID|0.4', 'SOLID|0.4'], null]
+  ];
+  // 테두리 형식 표기: 기본 'SOLID/0.12', 'SOLID|0.4' 는 두께만 바꾼 SOLID,
+  // 'SOLID|0.4|DOUBLE' 는 위쪽 0.4mm SOLID.
+  function sideXml(tag, spec) {
+    var parts = String(spec).split('|');
+    var type = parts[0];
+    var width = '0.12 mm';
+    if (parts[1]) width = parts[1] + ' mm';
+    if (type === 'NONE') width = '0.1 mm';
+    return '<hh:' + tag + ' type="' + type + '" width="' + width + '" color="#000000"/>';
+  }
   function borderFillXml(id, sides, fill) {
-    function side(t, v) { return '<hh:' + t + ' type="' + v + '" width="0.12 mm" color="#000000"/>'; }
-    var out = [
-      '<hh:borderFill id="' + id + '" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0">',
+    // sides: [l, r, t, b]
+    var l = sides[0], r = sides[1], t = sides[2], b = sides[3];
+    if (l.indexOf('SOLID|') === 0 && l.indexOf('|', 6) < 0) l = 'SOLID|0.4';
+    if (r.indexOf('SOLID|') === 0) r = 'SOLID|0.4';
+    if (t.indexOf('SOLID|') === 0) t = 'SOLID|0.4';
+    if (b.indexOf('SOLID|') === 0) b = 'SOLID|0.4';
+    // 머리행: 왼쪽/오른쪽 0.4mm, 위 0.4mm, 아래 이중 실선 0.5mm
+    var out = ['<hh:borderFill id="' + id + '" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0">',
       '<hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>',
-      side('leftBorder', sides[0]), side('rightBorder', sides[1]),
-      side('topBorder', sides[2]), side('bottomBorder', sides[3]),
-      '<hh:diagonal type="SOLID" width="0.1 mm" color="#000000"/>'
-    ];
+      sideXml('leftBorder', l), sideXml('rightBorder', r),
+      sideXml('topBorder', t), sideXml('bottomBorder', b),
+      '<hh:diagonal type="SOLID" width="0.1 mm" color="#000000"/>'];
     if (fill) out.push('<hc:fillBrush><hc:winBrush faceColor="' + fill + '" hatchColor="#FF000000" alpha="0"/></hc:fillBrush>');
     out.push('</hh:borderFill>');
     return out.join('');
   }
   function borderFillsXml() {
-    var out = ['<hh:borderFills itemCnt="6">'];
-    out.push(borderFillXml(1, ['NONE', 'NONE', 'NONE', 'NONE']));
-    out.push(borderFillXml(2, ['NONE', 'NONE', 'NONE', 'NONE'], 'none'));
-    out.push(borderFillXml(3, ['SOLID', 'SOLID', 'SOLID', 'SOLID']));
-    out.push(borderFillXml(4, ['SOLID', 'SOLID', 'SOLID', 'SOLID'], '#F2F2F2'));
-    out.push(borderFillXml(5, ['NONE', 'NONE', 'SOLID', 'SOLID']));
-    out.push(borderFillXml(6, ['SOLID', 'SOLID', 'NONE', 'SOLID']));
+    // 헤더 셀 변형(첫 열/가운데/끝 열)은 외곽선 두께를 0.4mm로 맞춘다.
+    var defs = [
+      { id: 1, l: 'NONE', r: 'NONE', t: 'NONE', b: 'NONE', fill: null },
+      { id: 2, l: 'NONE', r: 'NONE', t: 'NONE', b: 'NONE', fill: null },
+      { id: 3, l: 'SOLID', r: 'SOLID', t: 'SOLID', b: 'SOLID', fill: null },
+      { id: 4, l: 'SOLID', r: 'SOLID', t: 'SOLID|0.4', b: 'DOUBLE_SLIM|0.5', fill: '#F1F1F1' },
+      { id: 5, l: 'SOLID|0.4', r: 'SOLID', t: 'SOLID|0.4', b: 'DOUBLE_SLIM|0.5', fill: '#F1F1F1' },
+      { id: 6, l: 'SOLID', r: 'SOLID|0.4', t: 'SOLID|0.4', b: 'DOUBLE_SLIM|0.5', fill: '#F1F1F1' },
+      { id: 7, l: 'SOLID', r: 'SOLID', t: 'SOLID|0.4', b: 'DOUBLE_SLIM|0.5', fill: '#EAEAEA' },
+      { id: 8, l: 'SOLID|0.4', r: 'SOLID', t: 'SOLID|0.4', b: 'DOUBLE_SLIM|0.5', fill: '#EAEAEA' },
+      { id: 9, l: 'SOLID', r: 'SOLID|0.4', t: 'SOLID|0.4', b: 'DOUBLE_SLIM|0.5', fill: '#EAEAEA' },
+      { id: 10, l: 'NONE', r: 'NONE', t: 'NONE', b: 'NONE', fill: '#CCCCCC' },
+      { id: 11, l: 'NONE', r: 'NONE', t: 'NONE', b: 'SOLID|0.4', fill: '#CCCCCC' },
+      { id: 12, l: 'SOLID|0.4', r: 'SOLID|0.4', t: 'SOLID|0.4', b: 'SOLID|0.4', fill: null }
+    ];
+    var out = ['<hh:borderFills itemCnt="' + defs.length + '">'];
+    defs.forEach(function (d) {
+      var out2 = ['<hh:borderFill id="' + d.id + '" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0">',
+        '<hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>'];
+      // 위/아래 테두리의 두께·선종류를 지정 (0.5mm DOUBLE_SLIM 등)
+      function s(tag, spec) {
+        var parts = String(spec).split('|');
+        var type = parts[0];
+        var width = parts[1] ? parts[1] + ' mm' : (type === 'NONE' ? '0.1 mm' : '0.12 mm');
+        return '<hh:' + tag + ' type="' + type + '" width="' + width + '" color="#000000"/>';
+      }
+      out2.push(s('leftBorder', d.l), s('rightBorder', d.r), s('topBorder', d.t), s('bottomBorder', d.b));
+      out2.push('<hh:diagonal type="SOLID" width="0.1 mm" color="#000000"/>');
+      if (d.fill) out2.push('<hc:fillBrush><hc:winBrush faceColor="' + d.fill + '" hatchColor="#FF000000" alpha="0"/></hc:fillBrush>');
+      out2.push('</hh:borderFill>');
+      out.push(out2.join(''));
+    });
     out.push('</hh:borderFills>');
     return out.join('');
   }
 
   function charPrXml(id, def) {
-    var height = def[1], font = def[2], bold = def[3], color = def[4] || '#000000';
+    var height = Math.round((def.blankPt != null ? def.blankPt : def.pt) * 100);
+    var font = def.f || 0;
+    var bold = def.b;
+    var color = def.c || '#000000';
+    var sp = def.sp != null ? def.sp : 0;
+    var ratio = def.ratio != null ? def.ratio : 100;
+    var rel = def.rel != null ? def.rel : 100;
     var fonts = ' hangul="' + font + '" latin="' + font + '" hanja="' + font + '" japanese="' + font + '" other="' + font + '" symbol="' + font + '" user="' + font + '"';
-    var z100 = ' hangul="100" latin="100" hanja="100" japanese="100" other="100" symbol="100" user="100"';
+    var zRatio = ' hangul="' + ratio + '" latin="' + ratio + '" hanja="' + ratio + '" japanese="' + ratio + '" other="' + ratio + '" symbol="' + ratio + '" user="' + ratio + '"';
+    var zSp = ' hangul="' + sp + '" latin="' + sp + '" hanja="' + sp + '" japanese="' + sp + '" other="' + sp + '" symbol="' + sp + '" user="' + sp + '"';
+    var zRel = ' hangul="' + rel + '" latin="' + rel + '" hanja="' + rel + '" japanese="' + rel + '" other="' + rel + '" symbol="' + rel + '" user="' + rel + '"';
     var z0 = ' hangul="0" latin="0" hanja="0" japanese="0" other="0" symbol="0" user="0"';
+    var ul = def.ul ? '<hh:underline type="SOLID" shape="SOLID" color="#000000"/>' : '<hh:underline type="NONE" shape="SOLID" color="#000000"/>';
     return '<hh:charPr id="' + id + '" height="' + height + '" textColor="' + color + '" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="2">' +
       '<hh:fontRef' + fonts + '/>' +
-      '<hh:ratio' + z100 + '/>' +
-      '<hh:spacing' + z0 + '/>' +
-      '<hh:relSz' + z100 + '/>' +
+      '<hh:ratio' + zRatio + '/>' +
+      '<hh:spacing' + zSp + '/>' +
+      '<hh:relSz' + zRel + '/>' +
       '<hh:offset' + z0 + '/>' +
       (bold ? '<hh:bold/>' : '') +
-      '<hh:underline type="NONE" shape="SOLID" color="#000000"/>' +
+      ul +
       '<hh:strikeout shape="NONE" color="#000000"/>' +
       '<hh:outline type="NONE"/>' +
       '<hh:shadow type="NONE" color="#B2B2B2" offsetX="10" offsetY="10"/>' +
@@ -180,16 +297,19 @@
   }
 
   function paraPrXml(id, def) {
-    var align = def[0], line = def[1];
+    var align = def.a || 'LEFT';
+    var valign = def.v || 'BASELINE';
+    var line = def.ls != null ? def.ls : 160;
+    var m = def.m || [0, 0, 0, 0, 0];
+    var margin = '<hh:margin><hc:intent value="' + m[0] + '" unit="HWPUNIT"/><hc:left value="' + m[1] + '" unit="HWPUNIT"/><hc:right value="' + m[2] + '" unit="HWPUNIT"/><hc:prev value="' + m[3] + '" unit="HWPUNIT"/><hc:next value="' + m[4] + '" unit="HWPUNIT"/></hh:margin>';
     var sw = '<hp:switch>' +
-      '<hp:case hp:required-namespace="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar">' +
-      '<hh:margin><hc:intent value="0" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="0" unit="HWPUNIT"/><hc:next value="0" unit="HWPUNIT"/></hh:margin>' +
+      '<hp:case hp:required-namespace="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar">' + margin +
       '<hh:lineSpacing type="PERCENT" value="' + line + '" unit="HWPUNIT"/></hp:case>' +
-      '<hp:default>' +
-      '<hh:margin><hc:intent value="0" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="0" unit="HWPUNIT"/><hc:next value="0" unit="HWPUNIT"/></hh:margin>' +
+      '<hp:default>' + margin +
       '<hh:lineSpacing type="PERCENT" value="' + line + '" unit="HWPUNIT"/></hp:default></hp:switch>';
-    return '<hh:paraPr id="' + id + '" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1" suppressLineNumbers="0" checked="0">' +
-      '<hh:align horizontal="' + align + '" vertical="BASELINE"/><hh:heading type="NONE" idRef="0" level="0"/>' +
+    var snap = def.snap != null ? def.snap : '0';
+    return '<hh:paraPr id="' + id + '" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="' + snap + '" suppressLineNumbers="0" checked="0">' +
+      '<hh:align horizontal="' + align + '" vertical="' + valign + '"/><hh:heading type="NONE" idRef="0" level="0"/>' +
       '<hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="BREAK_WORD" widowOrphan="0" keepWithNext="0" keepLines="0" pageBreakBefore="0" lineWrap="BREAK"/>' +
       '<hh:autoSpacing eAsianEng="0" eAsianNum="0"/>' + sw +
       '<hh:border borderFillIDRef="2" offsetLeft="0" offsetRight="0" offsetTop="0" offsetBottom="0" connect="0" ignoreMargin="0"/></hh:paraPr>';
@@ -209,28 +329,29 @@
       '<hh:tabProperties itemCnt="2"><hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/><hh:tabPr id="1" autoTabLeft="1" autoTabRight="0"/></hh:tabProperties>' +
       '<hh:numberings itemCnt="0"></hh:numberings>' +
       paraPropsXml() +
-      '<hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/></hh:styles>' +
+      '<hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="' + CH_ID.base + '" nextStyleIDRef="0" langID="1042" lockForm="0"/></hh:styles>' +
       '</hh:refList>' +
       '<hh:compatibleDocument targetProgram="HWP201X"><hh:layoutCompatibility/></hh:compatibleDocument>' +
       '<hh:docOption><hh:linkinfo path="" pageInherit="0" footnoteInherit="0"/></hh:docOption>' +
       '<hh:trackchageConfig flags="56"/></hh:head>';
   }
 
+  /* ---------- 용지/여백 (원본 서식 HWP5 PageDef) ---------- */
   var SECPR = '<hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" tabStopVal="4000" tabStopUnit="HWPUNIT" outlineShapeIDRef="1" memoShapeIDRef="0" textVerticalWidthHead="0" masterPageCnt="0">' +
     '<hp:grid lineGrid="0" charGrid="0" wonggojiFormat="0"/>' +
     '<hp:startNum pageStartsOn="BOTH" page="0" pic="0" tbl="0" equation="0"/>' +
     '<hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" showLineNumber="0"/>' +
     '<hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/>' +
     '<hp:pagePr landscape="WIDELY" width="59528" height="84188" gutterType="LEFT_ONLY">' +
-    '<hp:margin header="4251" footer="4251" gutter="0" left="5669" right="5669" top="2834" bottom="4251"/></hp:pagePr>' +
+    '<hp:margin header="1700" footer="1700" gutter="0" left="6519" right="6519" top="8503" bottom="4251"/></hp:pagePr>' +
     '<hp:footNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="-1" type="SOLID" width="0.12 mm" color="#000000"/><hp:noteSpacing betweenNotes="283" belowLine="567" aboveLine="850"/><hp:numbering type="CONTINUOUS" newNum="1"/><hp:placement place="EACH_COLUMN" beneathText="0"/></hp:footNotePr>' +
     '<hp:endNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="12280" type="SOLID" width="0.12 mm" color="#000000"/><hp:noteSpacing betweenNotes="0" belowLine="567" aboveLine="224"/><hp:numbering type="CONTINUOUS" newNum="1"/><hp:placement place="END_OF_DOCUMENT" beneathText="0"/></hp:endNotePr>' +
-    '<hp:pageBorderFill type="BOTH" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill>' +
+    '<hp:pageBorderFill type="BOTH" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="0" right="0" top="0" bottom="0"/></hp:pageBorderFill>' +
     '<hp:pageBorderFill type="EVEN" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill>' +
     '<hp:pageBorderFill type="ODD" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill>' +
     '</hp:secPr><hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" sameGap="0"/></hp:ctrl>';
 
-  var TABLE_TOTAL_W = 47400;
+  var TABLE_TOTAL_W = 46490; // 본문 폭 (59528 - 6519*2)
 
   function SectionBuilder() {
     this.parts = [];
@@ -245,11 +366,13 @@
     var charName = style.c;
     var paraKey = style.p;
     if (block.s === 'blank') {
-      charName = BLANK_CHAR[block.size || 8] || 'blk8';
-      paraKey = 'left';
+      var sz = Math.round(block.size || 12);
+      charName = 'blk' + sz;
+      if (CH_ID[charName] == null) charName = 'blk' + nearestBlankSize(sz);
+      paraKey = 'left100';
     }
     var charId = CH_ID[charName] != null ? CH_ID[charName] : CH_ID.base;
-    var paraId = PARA_ID[paraKey] != null ? PARA_ID[paraKey] : PARA_ID.left;
+    var paraId = PARA_ID[paraKey] != null ? PARA_ID[paraKey] : PARA_ID.left160;
     var lines = String(block.text == null ? '' : block.text).replace(/\r\n?/g, '\n').split('\n');
     for (var li = 0; li < lines.length; li++) {
       var pid = this.nextPid();
@@ -260,33 +383,47 @@
       }
       if (lines[li] !== '') {
         body += '<hp:run charPrIDRef="' + charId + '"><hp:t>' + esc(lines[li]) + '</hp:t></hp:run>';
+      } else {
+        // 빈 문단도 글자 모양(높이)이 살아 있도록 빈 run을 둔다.
+        body += '<hp:run charPrIDRef="' + charId + '"></hp:run>';
       }
       var pb = (pageBreak && li === 0) ? '1' : '0';
       this.parts.push('<hp:p id="' + pid + '" paraPrIDRef="' + paraId + '" styleIDRef="0" pageBreak="' + pb + '" columnBreak="0" merged="0">' + body + '</hp:p>');
     }
   };
+  function nearestBlankSize(sz) {
+    var best = BLANK_SIZES[0], d = 1e9;
+    BLANK_SIZES.forEach(function (s) { var dd = Math.abs(s - sz); if (dd < d) { d = dd; best = s; } });
+    return best;
+  }
 
   function cellCharName(cell) {
-    if (cell.sz === 'xs') return 'xs';
-    if (cell.sz === 'sm') return 'sm';
-    if (cell.sz === 'smB') return 'smB';
-    if (cell.sz === 'base') return 'base';
-    if (cell.sz === 'bodyB') return 'bodyB';
-    return cell.hd ? 'th' : 'sm';
+    if (cell.ch && CH_ID[cell.ch] != null) return cell.ch;
+    if (cell.ch === 'signLabel') return 'signLabel';
+    return cell.hd ? 'th11' : 'td10';
   }
   function cellPt(cell) {
-    if (cell.hd) return 8.5;
-    if (cell.sz === 'xs') return 8.5;
-    if (cell.sz === 'sm') return 9;
-    if (cell.sz === 'smB') return 9;
-    if (cell.sz === 'base') return 10;
-    if (cell.sz === 'bodyB') return 11;
-    return 9;
+    var d = CH_BY_NAME[cellCharName(cell)];
+    return d ? d.pt : 10;
   }
   function cellParaId(cell) {
-    if (cell.a === 'l') return PARA_ID.tl;
-    if (cell.a === 'r') return PARA_ID.tr;
-    return PARA_ID.tc;
+    if (cell.p && PARA_ID[cell.p] != null) return PARA_ID[cell.p];
+    if (cell.a === 'l') return PARA_ID.tl160;
+    if (cell.a === 'r') return PARA_ID.tr160;
+    return PARA_ID.tc160;
+  }
+  function cellBfId(cell, tbl, p, nCols) {
+    if (cell.bf && BF[cell.bf] != null) return BF[cell.bf];
+    if (cell.hd) {
+      var base = (tbl.thBf === 'EA') ? [4, 5, 6] : [4, 5, 6];
+      var set = (tbl.thBf === 'EA') ? [7, 8, 9] : base;
+      if (p.col === 0) return set[1];
+      if (p.col + p.cs >= nCols) return set[2];
+      return set[0];
+    }
+    if (tbl.bf === 'none') return BF.none;
+    if (tbl.bf === 'box') return BF.box40;
+    return BF.grid12;
   }
 
   SectionBuilder.prototype.table = function (tbl, pageBreak) {
@@ -296,10 +433,13 @@
     var sum = 0;
     cols.forEach(function (c) { sum += Math.max(0, Number(c) || 0); });
     if (sum <= 0) sum = nCols;
-    var colW = cols.map(function (c) { return Math.floor(Math.max(0, Number(c) || 0) / sum * TABLE_TOTAL_W); });
-    var diff = TABLE_TOTAL_W - colW.reduce(function (a, b) { return a + b; }, 0);
+    var totalW = tbl.w || TABLE_TOTAL_W;
+    var colW = cols.map(function (c) { return Math.floor(Math.max(0, Number(c) || 0) / sum * totalW); });
+    var diff = totalW - colW.reduce(function (a, b) { return a + b; }, 0);
     colW[colW.length - 1] += diff;
-    var marginLR = tbl.mx != null ? tbl.mx : 360;
+
+    var inM = tbl.inM || [360, 360, 141, 141];
+    var outM = tbl.outM || [140, 140, 140, 140];
 
     // 셀 배치 (colSpan/rowSpan)
     var occupied = [];
@@ -323,19 +463,19 @@
         c += cs;
       }
     }
-    function linesOf(x) { return Math.max(1, String(x == null ? '' : x).split('\n').length); }
+    function linesOf(x) { var t = String(x == null ? '' : x); return t === '' ? 0 : t.split('\n').length; }
     var rowH = rows.map(function (row, i) {
-      var mxLines = 1;
+      var mxLines = 0;
       placed.forEach(function (p) {
         if (p.row === i && p.rs === 1) mxLines = Math.max(mxLines, linesOf(p.cell.x));
       });
       var maxPt = 9;
       placed.forEach(function (p) {
-        if (p.row === i && p.rs === 1) maxPt = Math.max(maxPt, cellPt(p.cell));
+        if (p.row === i && p.rs === 1 && linesOf(p.cell.x) > 0) maxPt = Math.max(maxPt, cellPt(p.cell));
       });
-      var computed = Math.max(tbl.h || 1000, Math.round(mxLines * (maxPt * 132 + 300)));
+      var computed = mxLines > 0 ? Math.round(mxLines * (maxPt * 132 + 300)) : 0;
       if (row.h) return Math.max(row.h, computed);
-      return computed;
+      return Math.max(computed, tbl.h || 700);
     });
     placed.forEach(function (p) {
       if (p.rs > 1) {
@@ -346,14 +486,19 @@
       }
     });
     var totalH = rowH.reduce(function (a, b) { return a + b; }, 0);
+    var rowHOverride = rows.some(function (row) { return row.h; });
 
     this.tblSeq += 1;
     var tblId = this.tblSeq;
     var out = [];
-    out.push('<hp:tbl id="' + tblId + '" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" rowCnt="' + rows.length + '" colCnt="' + nCols + '" cellSpacing="0" borderFillIDRef="3" noAdjust="0">');
-    out.push('<hp:sz width="' + TABLE_TOTAL_W + '" widthRelTo="ABSOLUTE" height="' + totalH + '" heightRelTo="ABSOLUTE" protect="0"/>');
-    out.push('<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>');
-    out.push('<hp:outMargin left="283" right="283" top="283" bottom="283"/><hp:inMargin left="0" right="0" top="0" bottom="0"/>');
+    out.push('<hp:tbl id="' + tblId + '" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" rowCnt="' + rows.length + '" colCnt="' + nCols + '" cellSpacing="0" borderFillIDRef="' + (tbl.bf === 'none' ? BF.none : BF.grid12) + '" noAdjust="0">');
+    out.push('<hp:sz width="' + totalW + '" widthRelTo="ABSOLUTE" height="' + totalH + '" heightRelTo="ABSOLUTE" protect="0"/>');
+    if (tbl.pos && tbl.pos.paper) {
+      out.push('<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PAPER" horzRelTo="PAPER" vertAlign="TOP" horzAlign="LEFT" vertOffset="' + (tbl.pos.top || 0) + '" horzOffset="' + (tbl.pos.left || 0) + '"/>');
+    } else {
+      out.push('<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>');
+    }
+    out.push('<hp:outMargin left="' + outM[0] + '" right="' + outM[1] + '" top="' + outM[2] + '" bottom="' + outM[3] + '"/><hp:inMargin left="' + inM[0] + '" right="' + inM[1] + '" top="' + inM[2] + '" bottom="' + inM[3] + '"/>');
 
     var byRow = [];
     placed.forEach(function (p) { if (!byRow[p.row]) byRow[p.row] = []; byRow[p.row].push(p); });
@@ -367,17 +512,14 @@
         for (var dc2 = 0; dc2 < p.cs; dc2++) w += colW[p.col + dc2];
         var h = 0;
         for (var dr2 = 0; dr2 < p.rs; dr2++) h += rowH[p.row + dr2];
-        var bf = 3;
-        if (cell.bf === 'head' || cell.hd) bf = 4;
-        if (tbl.bf === 'line') bf = 5;
-        else if (tbl.bf === 'fill' && !cell.hd) bf = 4;
+        var bf = cellBfId(cell, tbl, p, nCols);
         var charName = cellCharName(cell);
         var paraId = cellParaId(cell);
         var lineTexts = String(cell.x == null ? '' : cell.x).replace(/\r\n?/g, '\n').split('\n');
         var sub = '<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">';
         lineTexts.forEach(function (lt) {
           var pid = this.nextPid();
-          var run = lt !== '' ? '<hp:run charPrIDRef="' + CH_ID[charName] + '"><hp:t>' + esc(lt) + '</hp:t></hp:run>' : '';
+          var run = lt !== '' ? '<hp:run charPrIDRef="' + CH_ID[charName] + '"><hp:t>' + esc(lt) + '</hp:t></hp:run>' : '<hp:run charPrIDRef="' + CH_ID[charName] + '"></hp:run>';
           sub += '<hp:p id="' + pid + '" paraPrIDRef="' + paraId + '" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">' + run + '</hp:p>';
         }, this);
         sub += '</hp:subList>';
@@ -386,7 +528,7 @@
           '<hp:cellAddr colAddr="' + p.col + '" rowAddr="' + p.row + '"/>' +
           '<hp:cellSpan colSpan="' + p.cs + '" rowSpan="' + p.rs + '"/>' +
           '<hp:cellSz width="' + w + '" height="' + h + '"/>' +
-          '<hp:cellMargin left="' + marginLR + '" right="' + marginLR + '" top="141" bottom="141"/></hp:tc>');
+          '<hp:cellMargin left="' + inM[0] + '" right="' + inM[1] + '" top="' + inM[2] + '" bottom="' + inM[3] + '"/></hp:tc>');
       }, this);
       out.push('</hp:tr>');
     }
@@ -399,13 +541,13 @@
     }
     body += '<hp:run charPrIDRef="' + CH_ID.base + '">' + out.join('') + '</hp:run>';
     var pb = pageBreak ? '1' : '0';
-    this.parts.push('<hp:p id="' + pid + '" paraPrIDRef="' + PARA_ID.left + '" styleIDRef="0" pageBreak="' + pb + '" columnBreak="0" merged="0">' + body + '</hp:p>');
+    var paId = (tbl.pa && PARA_ID[tbl.pa] != null) ? PARA_ID[tbl.pa] : PARA_ID.left160;
+    this.parts.push('<hp:p id="' + pid + '" paraPrIDRef="' + paId + '" styleIDRef="0" pageBreak="' + pb + '" columnBreak="0" merged="0">' + body + '</hp:p>');
   };
 
   SectionBuilder.prototype.xml = function () {
     if (!this.started) {
-      // 최소 1문단 보장
-      this.para({ t: 'p', s: 'blank', size: 8 }, false);
+      this.para({ t: 'p', s: 'blank', size: 12 }, false);
     }
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<hs:sec ' + NS + '>' + this.parts.join('') + '</hs:sec>';
@@ -601,7 +743,10 @@
       utf8Bytes: utf8Bytes,
       bytesToBase64: bytesToBase64,
       CH_ID: CH_ID,
-      PARA_ID: PARA_ID
+      PARA_ID: PARA_ID,
+      FONTS: FONTS,
+      CH_DEFS: CH_DEFS,
+      PARA_DEFS: PARA_DEFS
     }
   };
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

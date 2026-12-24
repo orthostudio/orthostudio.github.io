@@ -192,6 +192,22 @@
           </div>
           <span class="ck-mini-count" id="peopleCount"></span>
         </div>
+        <div class="ck-detail-paste" aria-labelledby="detailPasteLabel">
+          <label class="ck-label" id="detailPasteLabel" for="detailPasteArea">직원 상세정보 표 붙여넣기 (한글·엑셀)</label>
+          <textarea id="detailPasteArea" class="ck-paste-area" rows="3" placeholder="한글(HWP)이나 엑셀에서 직원 상세정보 표를 복사한 뒤 여기서 Ctrl+V 하세요.&#10;예) 성명 | 직위 | 기술등급 | 주민등록번호 | 현 주소 | 자격증 및 등록번호 | 참여기간 | 비고&#10;헤더가 없으면 성명·직위·기술등급·주민등록번호·현 주소·자격증·등록번호·참여기간·비고 순서로 인식합니다."></textarea>
+          <div class="ck-paste-foot">
+            <button type="button" class="ck-btn primary" id="btnApplyDetails">상세정보 일괄 반영</button>
+            <button type="button" class="ck-mini-btn" id="btnDetailTemplate">컬럼 예시 보기 / 템플릿 복사</button>
+            <button type="button" class="ck-btn" id="btnAddUnmatched" hidden></button>
+            <span id="detailParseStatus" class="ck-parse-status" aria-live="polite"></span>
+          </div>
+          <div id="detailTemplateBox" class="ck-detail-template" hidden>
+            <p class="ck-hint"><b>표준 열 순서(헤더가 없을 때)</b>: 성명 · 직위 · 기술등급 · 주민등록번호 · 현 주소 · 자격증 · 등록번호 · 참여기간 · 비고 (뒤에 생년월일 · 자격취득일 · 학력 · 경력 추가 가능)</p>
+            <p class="ck-hint"><b>헤더가 있으면</b> 열 이름을 자동으로 알아봅니다 — 예: <code>성명/이름</code>, <code>직위/직급</code>, <code>기술등급/등급</code>, <code>주민등록번호/주민번호</code>, <code>현 주소/주소</code>, <code>자격증/기술면허/면허종별</code>, <code>등록번호/자격번호/면허번호</code>, <code>자격증 및 등록번호</code>, <code>참여기간</code>, <code>비고</code>, <code>생년월일</code>, <code>책임분야/분야</code></p>
+            <p class="ck-hint"><b>자격증 및 등록번호</b> 한 칸에 <code>토목기사 00000000000A</code>처럼 함께 적혀 있으면 종목과 번호(줄바꿈으로 나뉜 경우 포함)를 자동으로 분리합니다. 이름은 공백을 빼고 2단계 참여자 명단과 맞춰 봅니다.</p>
+            <pre id="detailTemplateText" class="ck-template-pre" tabindex="0"></pre>
+          </div>
+        </div>
         <p class="ck-hint">참여자 표의 이름별로 입력칸이 만들어집니다. 입력한 내용은 다음 과업 때도 이 브라우저에 남아 있습니다. (<b>*</b>는 사업책임·분책 필수 항목)</p>
         <div id="peopleList" class="ck-people"></div>
       </section>
