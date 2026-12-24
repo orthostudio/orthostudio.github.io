@@ -68,19 +68,24 @@
     { n: 'dateBold', pt: 12, f: 0, b: 1 },
     { n: 'certLine', pt: 30, f: 0, b: 1, sp: -10 },
     { n: 'client', pt: 16, f: 0, b: 1, sp: -10 },
-    { n: 'signLabel', pt: 11, f: 0, b: 1 },
+    { n: 'signLabel', pt: 11, f: 5, b: 1 },
+    { n: 'signName', pt: 11, f: 5, b: 1, sp: 10 },
     { n: 'td10', pt: 10, f: 0 },
     { n: 'th11', pt: 11, f: 0, b: 1 },
     { n: 'orgTh', pt: 11, f: 3, b: 1 },
     { n: 'orgTdB', pt: 10, f: 3, b: 1, sp: -22 },
     { n: 'orgTd', pt: 10, f: 3, sp: -15 },
+    { n: 'orgTdRoot', pt: 10, f: 3 },
     { n: 'schTh', pt: 11, f: 3, b: 1 },
     { n: 'schTd', pt: 10, f: 3 },
     { n: 'resTd', pt: 12, f: 1 },
     { n: 'resOrg', pt: 10, f: 7 },
     { n: 'boxTitle', pt: 11, f: 5, b: 1 },
     { n: 'certCopyTitle', pt: 16, f: 1, b: 1 },
-    { n: 'td12', pt: 12, f: 0 }
+    { n: 'td12', pt: 12, f: 0 },
+    { n: 'rosterCo', pt: 12, f: 0, sp: -25 },
+    { n: 'rosterTd', pt: 10, f: 0, sp: -8 },
+    { n: 'logoPh', pt: 10, f: 6, c: '#888888' }
   ];
   // 빈 줄(간격)용 글자 크기 — B(pt) 그대로 한 줄 높이가 되도록 100% 줄간격 문단과 쓴다.
   var BLANK_SIZES = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88, 92, 96, 100, 104, 108, 112, 116, 120, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 210, 220, 230, 240];
@@ -126,7 +131,9 @@
     { n: 'tc200', a: 'CENTER', v: 'CENTER', ls: 200 },
     { n: 'tr200', a: 'RIGHT', v: 'CENTER', ls: 200 },
     { n: 'left100', a: 'LEFT', ls: 100 },
-    { n: 'center100', a: 'CENTER', ls: 100 }
+    { n: 'center100', a: 'CENTER', ls: 100 },
+    { n: 'tc150', a: 'CENTER', v: 'CENTER', ls: 150 },
+    { n: 'tl150', a: 'LEFT', v: 'CENTER', ls: 150 }
   ];
   var PARA_ID = {};
   PARA_DEFS.forEach(function (d, i) { PARA_ID[d.n] = i; });
@@ -160,7 +167,8 @@
     dateBold: { c: 'dateBold', p: 'center200' },
     dateRight: { c: 'body', p: 'right200' },
     certLine: { c: 'certLine', p: 'center200' },
-    client: { c: 'client', p: 'justify200' }
+    client: { c: 'client', p: 'justify200' },
+    resNote: { c: 'resOrg', p: 'justify130' }
   };
 
   function fontFacesXml() {
@@ -225,7 +233,7 @@
     out.push('</hh:borderFill>');
     return out.join('');
   }
-  function borderFillsXml() {
+  function borderFillsXml(extraDefs) {
     // 헤더 셀 변형(첫 열/가운데/끝 열)은 외곽선 두께를 0.4mm로 맞춘다.
     var defs = [
       { id: 1, l: 'NONE', r: 'NONE', t: 'NONE', b: 'NONE', fill: null },
@@ -241,8 +249,9 @@
       { id: 11, l: 'NONE', r: 'NONE', t: 'NONE', b: 'SOLID|0.4', fill: '#CCCCCC' },
       { id: 12, l: 'SOLID|0.4', r: 'SOLID|0.4', t: 'SOLID|0.4', b: 'SOLID|0.4', fill: null }
     ];
-    var out = ['<hh:borderFills itemCnt="' + defs.length + '">'];
-    defs.forEach(function (d) {
+    var all = defs.concat(extraDefs || []);
+    var out = ['<hh:borderFills itemCnt="' + all.length + '">'];
+    all.forEach(function (d) {
       var out2 = ['<hh:borderFill id="' + d.id + '" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0">',
         '<hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>'];
       // 위/아래 테두리의 두께·선종류를 지정 (0.5mm DOUBLE_SLIM 등)
@@ -314,21 +323,22 @@
       '<hh:autoSpacing eAsianEng="0" eAsianNum="0"/>' + sw +
       '<hh:border borderFillIDRef="2" offsetLeft="0" offsetRight="0" offsetTop="0" offsetBottom="0" connect="0" ignoreMargin="0"/></hh:paraPr>';
   }
-  function paraPropsXml() {
-    var out = ['<hh:paraProperties itemCnt="' + PARA_DEFS.length + '">'];
-    PARA_DEFS.forEach(function (d, i) { out.push(paraPrXml(i, d)); });
+  function paraPropsXml(extraDefs) {
+    var all = PARA_DEFS.concat(extraDefs || []);
+    var out = ['<hh:paraProperties itemCnt="' + all.length + '">'];
+    all.forEach(function (d, i) { out.push(paraPrXml(i, d)); });
     out.push('</hh:paraProperties>');
     return out.join('');
   }
 
-  function headerXml() {
+  function headerXml(extraBd, extraPara) {
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<hh:head ' + NS + ' version="1.2" secCnt="1">' +
       '<hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/>' +
-      '<hh:refList>' + fontFacesXml() + borderFillsXml() + charPropsXml() +
+      '<hh:refList>' + fontFacesXml() + borderFillsXml(extraBd) + charPropsXml() +
       '<hh:tabProperties itemCnt="2"><hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/><hh:tabPr id="1" autoTabLeft="1" autoTabRight="0"/></hh:tabProperties>' +
       '<hh:numberings itemCnt="0"></hh:numberings>' +
-      paraPropsXml() +
+      paraPropsXml(extraPara) +
       '<hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="' + CH_ID.base + '" nextStyleIDRef="0" langID="1042" lockForm="0"/></hh:styles>' +
       '</hh:refList>' +
       '<hh:compatibleDocument targetProgram="HWP201X"><hh:layoutCompatibility/></hh:compatibleDocument>' +
@@ -353,16 +363,48 @@
 
   var TABLE_TOTAL_W = 46490; // 본문 폭 (59528 - 6519*2)
 
+  var FIXED_BF_COUNT = 12;
+
   function SectionBuilder() {
     this.parts = [];
     this.pid = 0;
     this.tblSeq = 1000000;
     this.started = false;
+    this.extraBd = {};
+    this.extraBdList = [];
+    this.extraPara = {};
+    this.extraParaList = [];
   }
   SectionBuilder.prototype.nextPid = function () { this.pid += 1; return this.pid - 1; };
 
+  // 'bd[kttk]' 형식 셀 테두리 코드: L,R,T,B 각각 k=0.4mm, t=0.12mm, x=없음
+  SectionBuilder.prototype.bdId = function (code) {
+    if (!code || code.indexOf('bd[') !== 0 || code.length < 7) return null;
+    if (this.extraBd[code] != null) return this.extraBd[code];
+    var c = code.slice(3, 7);
+    var conv = function (ch) { return ch === 'k' ? 'SOLID|0.4' : (ch === 't' ? 'SOLID|0.12' : 'NONE'); };
+    var def = { id: FIXED_BF_COUNT + this.extraBdList.length + 1, l: conv(c.charAt(0)), r: conv(c.charAt(1)), t: conv(c.charAt(2)), b: conv(c.charAt(3)), fill: null };
+    this.extraBdList.push(def);
+    this.extraBd[code] = def.id;
+    return def.id;
+  };
+  SectionBuilder.prototype.paraId = function (baseKey, k) {
+    var baseId = PARA_ID[baseKey] != null ? PARA_ID[baseKey] : PARA_ID.left160;
+    if (!k || k >= 0.995) return baseId;
+    var bd0 = PARA_DEFS[baseId];
+    var ls = Math.max(45, Math.round((bd0.ls != null ? bd0.ls : 160) * k));
+    var key = baseKey + '@' + ls;
+    if (this.extraPara[key] != null) return this.extraPara[key];
+    var def = { n: key, a: bd0.a, v: bd0.v, ls: ls, m: bd0.m, snap: bd0.snap };
+    var id = PARA_DEFS.length + this.extraParaList.length;
+    this.extraParaList.push(def);
+    this.extraPara[key] = id;
+    return id;
+  };
+
   SectionBuilder.prototype.para = function (block, pageBreak) {
     var style = STYLE[block.s] || STYLE.body;
+    var k = (block.k != null && block.k < 0.995) ? Math.max(0.4, block.k) : 1;
     var charName = style.c;
     var paraKey = style.p;
     if (block.s === 'blank') {
@@ -372,7 +414,24 @@
       paraKey = 'left100';
     }
     var charId = CH_ID[charName] != null ? CH_ID[charName] : CH_ID.base;
-    var paraId = PARA_ID[paraKey] != null ? PARA_ID[paraKey] : PARA_ID.left160;
+    var paraId = this.paraId(paraKey, k);
+    if (block.runs && block.runs.length) {
+      // 한 문단 안에서 글자 모양을 섞어 쓰는 경우 (줄바꿈 없는 한 줄)
+      var pidR = this.nextPid();
+      var bodyR = '';
+      if (!this.started) {
+        bodyR += '<hp:run charPrIDRef="' + CH_ID.base + '">' + SECPR + '</hp:run>';
+        this.started = true;
+      }
+      block.runs.forEach(function (r) {
+        var rid = CH_ID[r.ch] != null ? CH_ID[r.ch] : charId;
+        var rt = String(r.x == null ? '' : r.x);
+        if (rt !== '') bodyR += '<hp:run charPrIDRef="' + rid + '"><hp:t>' + esc(rt) + '</hp:t></hp:run>';
+      });
+      var pbR = pageBreak ? '1' : '0';
+      this.parts.push('<hp:p id="' + pidR + '" paraPrIDRef="' + paraId + '" styleIDRef="0" pageBreak="' + pbR + '" columnBreak="0" merged="0">' + bodyR + '</hp:p>');
+      return;
+    }
     var lines = String(block.text == null ? '' : block.text).replace(/\r\n?/g, '\n').split('\n');
     for (var li = 0; li < lines.length; li++) {
       var pid = this.nextPid();
@@ -406,17 +465,19 @@
     var d = CH_BY_NAME[cellCharName(cell)];
     return d ? d.pt : 10;
   }
-  function cellParaId(cell) {
-    if (cell.p && PARA_ID[cell.p] != null) return PARA_ID[cell.p];
-    if (cell.a === 'l') return PARA_ID.tl160;
-    if (cell.a === 'r') return PARA_ID.tr160;
-    return PARA_ID.tc160;
+  function cellParaKey(cell) {
+    if (cell.p && PARA_ID[cell.p] != null) return cell.p;
+    if (cell.a === 'l') return 'tl160';
+    if (cell.a === 'r') return 'tr160';
+    return 'tc160';
   }
-  function cellBfId(cell, tbl, p, nCols) {
-    if (cell.bf && BF[cell.bf] != null) return BF[cell.bf];
+  function cellBfId(sb, cell, tbl, p, nCols) {
+    if (cell.bf) {
+      if (cell.bf.indexOf('bd[') === 0) return sb.bdId(cell.bf);
+      if (BF[cell.bf] != null) return BF[cell.bf];
+    }
     if (cell.hd) {
-      var base = (tbl.thBf === 'EA') ? [4, 5, 6] : [4, 5, 6];
-      var set = (tbl.thBf === 'EA') ? [7, 8, 9] : base;
+      var set = (tbl.thBf === 'EA') ? [7, 8, 9] : [4, 5, 6];
       if (p.col === 0) return set[1];
       if (p.col + p.cs >= nCols) return set[2];
       return set[0];
@@ -427,6 +488,7 @@
   }
 
   SectionBuilder.prototype.table = function (tbl, pageBreak) {
+    var k = (tbl.k != null && tbl.k < 0.995) ? Math.max(0.4, tbl.k) : 1;
     var cols = tbl.cols && tbl.cols.length ? tbl.cols : [1];
     var nCols = cols.length;
     var rows = tbl.rows || [];
@@ -440,6 +502,9 @@
 
     var inM = tbl.inM || [360, 360, 141, 141];
     var outM = tbl.outM || [140, 140, 140, 140];
+    var inMTB = [inM[2], Math.round(inM[3] * k), Math.round(inM[2] * k)];
+    var inTop = Math.round(inM[2] * k), inBot = Math.round(inM[3] * k);
+    var outTop = Math.round(outM[2] * k), outBot = Math.round(outM[3] * k);
 
     // 셀 배치 (colSpan/rowSpan)
     var occupied = [];
@@ -448,10 +513,10 @@
     for (var r = 0; r < rows.length; r++) {
       var cells = rows[r].cells || [];
       var c = 0;
-      for (var k = 0; k < cells.length; k++) {
+      for (var kk = 0; kk < cells.length; kk++) {
         while (c < nCols && occupied[r][c]) c++;
         if (c >= nCols) break;
-        var cell = cells[k] || {};
+        var cell = cells[kk] || {};
         var cs = Math.max(1, Math.min(cell.cs || 1, nCols - c));
         var rs = Math.max(1, Math.min(cell.rs || 1, rows.length - r));
         placed.push({ cell: cell, row: r, col: c, cs: cs, rs: rs });
@@ -463,42 +528,58 @@
         c += cs;
       }
     }
-    function linesOf(x) { var t = String(x == null ? '' : x); return t === '' ? 0 : t.split('\n').length; }
+    function cellLines(p) {
+      if (!p.cell || p.cell.x == null || String(p.cell.x) === '') return 0;
+      var w = 0;
+      for (var d0 = 0; d0 < p.cs; d0++) w += colW[p.col + d0];
+      var avail = Math.max(200, w - inM[0] - inM[1]);
+      return Core.wrapCount(p.cell.x, cellPt(p.cell), avail);
+    }
+    function cellNeed(p, ln) {
+      var pt = cellPt(p.cell);
+      var pk = cellParaKey(p.cell);
+      var baseLs = PARA_DEFS[PARA_ID[pk] != null ? PARA_ID[pk] : PARA_ID.left160].ls || 160;
+      var lsEff = Math.max(45, Math.round(baseLs * k));
+      return (ln - 1) * pt * lsEff + pt * 100 + Math.round((inM[2] + inM[3]) * k);
+    }
     var rowH = rows.map(function (row, i) {
-      var mxLines = 0;
+      var base = row.h ? Math.round(row.h * k) : Math.round((tbl.h || 700) * k);
+      var needMax = 0;
       placed.forEach(function (p) {
-        if (p.row === i && p.rs === 1) mxLines = Math.max(mxLines, linesOf(p.cell.x));
+        if (p.row === i && p.rs === 1) {
+          var ln = cellLines(p);
+          if (ln > 0) needMax = Math.max(needMax, cellNeed(p, ln));
+        }
       });
-      var maxPt = 9;
-      placed.forEach(function (p) {
-        if (p.row === i && p.rs === 1 && linesOf(p.cell.x) > 0) maxPt = Math.max(maxPt, cellPt(p.cell));
-      });
-      var computed = mxLines > 0 ? Math.round(mxLines * (maxPt * 132 + 300)) : 0;
-      if (row.h) return Math.max(row.h, computed);
-      return Math.max(computed, tbl.h || 700);
+      return Math.max(base, needMax, 1);
     });
     placed.forEach(function (p) {
       if (p.rs > 1) {
-        var need = Math.round(linesOf(p.cell.x) * (cellPt(p.cell) * 132 + 300));
+        var ln2 = cellLines(p);
+        if (!ln2) return;
+        var need = cellNeed(p, ln2);
         var have = 0;
         for (var dr2 = 0; dr2 < p.rs && p.row + dr2 < rowH.length; dr2++) have += rowH[p.row + dr2];
         if (have < need) rowH[p.row + p.rs - 1] += (need - have);
       }
     });
     var totalH = rowH.reduce(function (a, b) { return a + b; }, 0);
-    var rowHOverride = rows.some(function (row) { return row.h; });
 
     this.tblSeq += 1;
     var tblId = this.tblSeq;
     var out = [];
-    out.push('<hp:tbl id="' + tblId + '" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" rowCnt="' + rows.length + '" colCnt="' + nCols + '" cellSpacing="0" borderFillIDRef="' + (tbl.bf === 'none' ? BF.none : BF.grid12) + '" noAdjust="0">');
+    var tblBfId = BF.grid12;
+    if (tbl.bf === 'none') tblBfId = BF.none;
+    else if (tbl.bf === 'box') tblBfId = BF.box40;
+    else if (tbl.bf && tbl.bf.indexOf('bd[') === 0) tblBfId = this.bdId(tbl.bf);
+    out.push('<hp:tbl id="' + tblId + '" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" rowCnt="' + rows.length + '" colCnt="' + nCols + '" cellSpacing="0" borderFillIDRef="' + tblBfId + '" noAdjust="0">');
     out.push('<hp:sz width="' + totalW + '" widthRelTo="ABSOLUTE" height="' + totalH + '" heightRelTo="ABSOLUTE" protect="0"/>');
     if (tbl.pos && tbl.pos.paper) {
       out.push('<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PAPER" horzRelTo="PAPER" vertAlign="TOP" horzAlign="LEFT" vertOffset="' + (tbl.pos.top || 0) + '" horzOffset="' + (tbl.pos.left || 0) + '"/>');
     } else {
       out.push('<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>');
     }
-    out.push('<hp:outMargin left="' + outM[0] + '" right="' + outM[1] + '" top="' + outM[2] + '" bottom="' + outM[3] + '"/><hp:inMargin left="' + inM[0] + '" right="' + inM[1] + '" top="' + inM[2] + '" bottom="' + inM[3] + '"/>');
+    out.push('<hp:outMargin left="' + outM[0] + '" right="' + outM[1] + '" top="' + outTop + '" bottom="' + outBot + '"/><hp:inMargin left="' + inM[0] + '" right="' + inM[1] + '" top="' + inTop + '" bottom="' + inBot + '"/>');
 
     var byRow = [];
     placed.forEach(function (p) { if (!byRow[p.row]) byRow[p.row] = []; byRow[p.row].push(p); });
@@ -512,9 +593,9 @@
         for (var dc2 = 0; dc2 < p.cs; dc2++) w += colW[p.col + dc2];
         var h = 0;
         for (var dr2 = 0; dr2 < p.rs; dr2++) h += rowH[p.row + dr2];
-        var bf = cellBfId(cell, tbl, p, nCols);
+        var bf = cellBfId(this, cell, tbl, p, nCols);
         var charName = cellCharName(cell);
-        var paraId = cellParaId(cell);
+        var paraId = this.paraId(cellParaKey(cell), k);
         var lineTexts = String(cell.x == null ? '' : cell.x).replace(/\r\n?/g, '\n').split('\n');
         var sub = '<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">';
         lineTexts.forEach(function (lt) {
@@ -528,7 +609,7 @@
           '<hp:cellAddr colAddr="' + p.col + '" rowAddr="' + p.row + '"/>' +
           '<hp:cellSpan colSpan="' + p.cs + '" rowSpan="' + p.rs + '"/>' +
           '<hp:cellSz width="' + w + '" height="' + h + '"/>' +
-          '<hp:cellMargin left="' + inM[0] + '" right="' + inM[1] + '" top="' + inM[2] + '" bottom="' + inM[3] + '"/></hp:tc>');
+          '<hp:cellMargin left="' + inM[0] + '" right="' + inM[1] + '" top="' + inTop + '" bottom="' + inBot + '"/></hp:tc>');
       }, this);
       out.push('</hp:tr>');
     }
@@ -553,7 +634,7 @@
       '<hs:sec ' + NS + '>' + this.parts.join('') + '</hs:sec>';
   };
 
-  function buildSectionXml(doc) {
+  function buildSection(doc) {
     var sb = new SectionBuilder();
     doc.pages.forEach(function (pg, pi) {
       pg.blocks.forEach(function (bl, bi) {
@@ -562,8 +643,9 @@
         else sb.para(bl, pb);
       });
     });
-    return sb.xml();
+    return sb;
   }
+  function buildSectionXml(doc) { return buildSection(doc).xml(); }
 
   var VERSION_XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="0" buildNumber="1" os="1" xmlVersion="1.5" application="Hancom Office Hangul" appVersion="11, 0, 0, 3524 WIN32LEWindows_8"/>';
   var SETTINGS_XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"><ha:CaretPosition listIDRef="0" paraIDRef="0" pos="0"/></ha:HWPApplicationSetting>';
@@ -697,7 +779,8 @@
     if (doc && doc.model && doc.model.project && doc.model.project.projectName) {
       title = '착수계 - ' + doc.model.project.projectName;
     }
-    var sectionXml = buildSectionXml(doc);
+    var sb = buildSection(doc);
+    var sectionXml = sb.xml();
     var previewText = '';
     try { previewText = (doc.model && doc.model.project && doc.model.project.projectName) || ''; } catch (e) { previewText = ''; }
     var files = [
@@ -706,7 +789,7 @@
       { name: 'META-INF/container.xml', data: CONTAINER_XML },
       { name: 'META-INF/manifest.xml', data: MANIFEST_XML },
       { name: 'Contents/content.hpf', data: contentHpfXml(title) },
-      { name: 'Contents/header.xml', data: headerXml() },
+      { name: 'Contents/header.xml', data: headerXml(sb.extraBdList, sb.extraParaList) },
       { name: 'Contents/section0.xml', data: sectionXml },
       { name: 'settings.xml', data: SETTINGS_XML },
       { name: 'Preview/PrvText.txt', data: previewText }

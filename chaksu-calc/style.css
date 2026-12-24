@@ -165,6 +165,11 @@
 
 /* ---------- STEP 3: 직원 상세정보 표 붙여넣기 ---------- */
 .ck-detail-paste { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--surface-soft); margin-bottom: 12px; }
+.ck-cert-box { border: 1.5px dashed var(--line-strong); border-radius: 10px; padding: 12px 14px; background: var(--surface-soft); margin-bottom: 12px; transition: border-color .15s ease, background .15s ease; }
+.ck-cert-box.is-over { border-color: var(--accent); background: var(--accent-soft); }
+.ck-cert-box p { margin: 6px 0 8px; font-size: 12px; line-height: 1.65; color: var(--muted); }
+.ck-cert-summary { margin-top: 8px; }
+.ck-person-sub .ck-cert-summary { margin: 8px 0 0; }
 .ck-detail-paste .ck-label { margin-top: 0; }
 .ck-detail-template { margin-top: 10px; border: 1px dashed var(--line-strong); border-radius: 8px; padding: 10px 12px; background: var(--surface); }
 .ck-detail-template .ck-hint { margin-top: 4px; }
@@ -183,13 +188,17 @@
   --ck-dotum: "돋움", Dotum, "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", sans-serif;
   --ck-gulim: "굴림", Gulim, "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", sans-serif;
   --ck-hanyang: "한양중고딕", "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", sans-serif;
+  --ck-hyper: "HY그래픽M", "HYGraphicM", "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", sans-serif;
   background: #ffffff; color: #111111; border: 1px solid #d9dde1; border-radius: 4px;
   padding: 7.087em 5.44em 3.54em; font-size: 10.4pt; line-height: 1.6; min-height: 70.16em;
   box-shadow: 0 2px 10px rgba(0, 0, 0, .08); word-break: keep-all; overflow-wrap: anywhere; overflow: hidden;
   font-family: var(--ck-serif);
 }
-.ck-sheet p { margin: 0; white-space: normal; }
+.ck-sheet p { margin: 0; white-space: pre-wrap; }
 .ck-sheet .s-blank { display: block; }
+.ck-sheet .s-resNote { font-family: var(--ck-gulim); font-size: .833em; line-height: 1.4; text-align: left; }
+.ck-sheet .s-rosterLine130 .ch-rosterCo { letter-spacing: -.18em; }
+.ck-sheet .ch-logoPh { color: #888888; font-family: var(--ck-dotum); font-size: .833em; }
 
 /* 표지 */
 .ck-sheet .s-coverProject { font-family: var(--ck-serif-deco); font-size: 1.667em; line-height: 2; text-align: justify; text-align-last: justify; }
@@ -231,11 +240,13 @@
 .ck-tbl td {
   border: 1px solid #000000; text-align: center; vertical-align: middle;
   padding: var(--ck-pt, .12em) var(--ck-pr, .3em) var(--ck-pb, .12em) var(--ck-pl, .3em);
-  font-size: .833em; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere;
+  font-size: .833em; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; white-space: pre-wrap;
 }
 .ck-tbl td.p-tc160, .ck-tbl td.p-tl160, .ck-tbl td.p-tr160 { line-height: 1.6; }
 .ck-tbl td.p-tc100, .ck-tbl td.p-tl100 { line-height: 1; }
 .ck-tbl td.p-tc200, .ck-tbl td.p-tr200 { line-height: 2; }
+.ck-tbl td.p-tc150, .ck-tbl td.p-tl150 { line-height: 1.5; }
+.ck-tbl td.p-tl150 { text-align: left; }
 .ck-tbl td.p-tl160, .ck-tbl td.p-tl100 { text-align: left; }
 .ck-tbl td.p-tr160, .ck-tbl td.p-tr200 { text-align: right; }
 .ck-tbl td.a-l { text-align: left; }
@@ -253,11 +264,15 @@
 
 /* 표 안 글자 모양 (원본 CharShape 수치) */
 .ck-tbl td.ch-td10 { font-size: .833em; }
+.ck-tbl td.ch-rosterTd { font-size: .833em; letter-spacing: -.03em; }
+.ck-tbl td.ch-resOrg { font-size: .833em; font-family: var(--ck-gulim); }
+.ck-tbl td.ch-logoPh { font-size: .833em; color: #888888; font-family: var(--ck-dotum); }
+.ck-tbl td.ch-orgTdRoot { font-size: .833em; font-family: var(--ck-sans); }
 .ck-tbl td.ch-th11 { font-size: .917em; font-weight: 700; }
 .ck-tbl td.ch-tocTitle { font-size: 1.667em; font-family: var(--ck-serif-deco); }
 .ck-tbl td.ch-orgTh { font-size: .917em; font-weight: 700; font-family: var(--ck-sans); }
-.ck-tbl td.ch-orgTdB { font-size: .8em; font-weight: 700; font-family: var(--ck-sans); letter-spacing: -.14em; }
-.ck-tbl td.ch-orgTd { font-size: .8em; font-family: var(--ck-sans); letter-spacing: -.11em; }
+.ck-tbl td.ch-orgTdB { font-size: .8em; font-weight: 700; font-family: var(--ck-sans); letter-spacing: -.2em; }
+.ck-tbl td.ch-orgTd { font-size: .8em; font-family: var(--ck-sans); letter-spacing: -.13em; }
 .ck-tbl td.ch-schTh { font-size: .917em; font-weight: 700; font-family: var(--ck-sans); }
 .ck-tbl td.ch-schTd { font-size: .833em; font-family: var(--ck-sans); }
 .ck-tbl td.ch-resTd { font-size: 1em; font-family: var(--ck-serif-title); }
@@ -265,7 +280,10 @@
 .ck-tbl td.ch-boxTitle { font-size: .917em; font-weight: 700; font-family: var(--ck-hanyang); }
 .ck-tbl td.ch-certCopyTitle { font-size: 1.333em; font-weight: 700; font-family: var(--ck-serif-title); }
 .ck-tbl td.ch-td12 { font-size: 1em; }
-.ck-tbl td.ch-signLabel { font-size: .917em; font-weight: 700; }
+.ck-tbl td.ch-signLabel { font-size: .917em; font-weight: 700; font-family: var(--ck-hyper); }
+.ck-tbl td.ch-signName { font-size: .917em; font-weight: 700; font-family: var(--ck-hyper); letter-spacing: .08em; }
+.ck-tbl td[data-bd] { border-style: solid; }
+.ck-tbl td[data-bd="x"] { border-width: 0 !important; }
 
 @media (max-width: 1020px) {
   .ck-grid { grid-template-columns: 1fr; }

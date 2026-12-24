@@ -40,6 +40,11 @@
   function fmtDot(dt) { return dt ? dt.y + '. ' + pad2(dt.m) + '. ' + pad2(dt.d) + '.' : ''; }
   function fmtDotShort(dt) { return dt ? dt.y + '. ' + pad2(dt.m) + '.' : ''; }
   function fmtKoreanDate(dt) { return dt ? dt.y + ' 년 ' + pad2(dt.m) + ' 월 ' + pad2(dt.d) + ' 일' : ''; }
+  // 착수계 양식(샘플 서식) 날짜 표기 — 제출일·계약년월일·착수년월일은 연·월만 적고 일은 공란으로 둔다.
+  function fmtKoreanYMForm(dt) { return dt ? dt.y + ' 년    ' + pad2(dt.m) + '  월        일' : ''; }
+  function fmtKoreanYMDate(dt) { return dt ? dt.y + '년    ' + pad2(dt.m) + ' 월       일' : ''; }
+  function fmtKoreanYMBody(dt) { return dt ? dt.y + '년 ' + pad2(dt.m) + '월   일' : ''; }
+  function fmtKoreanDateFull(dt) { return dt ? dt.y + ' 년    ' + pad2(dt.m) + '  월     ' + pad2(dt.d) + ' 일' : ''; }
   function fmtDash(dt) { return dt ? dt.y + '-' + pad2(dt.m) + '-' + pad2(dt.d) : ''; }
   function fmtIsoMonth(dt) { return dt ? dt.y + '.' + pad2(dt.m) : ''; }
 
@@ -97,6 +102,9 @@
   }
   function spacedName(name) {
     return str(name).replace(/\s+/g, '').split('').join(' ');
+  }
+  function spacedName3(name) {
+    return str(name).replace(/\s+/g, '').split('').join('   ');
   }
 
   /* ---------- 붙여넣기 표 파싱 ---------- */
@@ -518,6 +526,9 @@
         education: trim(d.education),
         career: trim(d.career),
         licenseDate: trim(d.licenseDate),
+        gradeDetail: trim(d.gradeDetail),
+        projects: Array.isArray(d.projects) ? d.projects : [],
+        projectsTotal: Number(d.projectsTotal) || (Array.isArray(d.projects) ? d.projects.length : 0),
         raw: d
       };
     }
@@ -654,6 +665,153 @@
     return model;
   }
 
+  /* ---------- 페이지 넘침 자동 방지 (HWPX·브라우저 인쇄 공통) ---------- */
+  // 본문 높이: 84188 - 위 8503 - 아래 4251 - (꼬리말 영역 1700) = 69734 HWPUNIT (rhwp 배치 기준)
+  var PAGE_BODY_H = 68000;
+  var PAGE_BOTTOM_PAD = 500;
+  // [글자 pt, 줄간격 %, 왼쪽 여백 HWPUNIT, 앞뒤 여백 HWPUNIT]
+  var STYLE_M = {
+    coverProject: [20, 200, 0, 0], coverTitle: [30, 200, 0, 0], coverDate: [22, 200, 0, 0],
+    tocTitle: [20, 160, 0, 0], tocMain: [15, 250, 12000, 0], tocSub: [15, 220, 12000, 0], tocField: [15, 200, 16000, 0],
+    docTitle: [24, 160, 0, 0], docTitleDotum: [24, 220, 0, 0], securityTitle: [20, 200, 0, 0],
+    divider: [28, 160, 0, 26416], resumeTitle: [22, 155, 0, 0], resumeH1: [22, 155, 0, 0], h2: [22, 180, 0, 0],
+    formB: [12, 280, 0, 0], seonimLine: [12, 180, 0, 0], seonimIndent: [12, 180, 7500, 0],
+    body280: [12, 280, 0, 0], body: [12, 200, 0, 0], body250: [12, 250, 0, 0], body130: [12, 130, 0, 0],
+    rosterLine: [12, 200, 0, 0], rosterLine130: [12, 130, 0, 0], submitStmt: [15, 250, 0, 0],
+    dateBold: [12, 200, 0, 0], dateRight: [12, 200, 0, 0], certLine: [30, 200, 0, 0], client: [16, 200, 0, 0],
+    resNote: [10, 130, 0, 0]
+  };
+  function estParaH(bl, k) {
+    var pt, ls, left = 0, extra = 0;
+    if (bl.s === 'blank') { pt = Number(bl.size) || 12; ls = 100; }
+    else {
+      var mm = STYLE_M[bl.s] || STYLE_M.body;
+      pt = mm[0]; ls = mm[1]; left = mm[2]; extra = mm[3];
+    }
+    var lsEff = Math.max(45, Math.round(ls * k));
+    var text = bl.runs && bl.runs.length ? bl.runs.map(function (r) { return str(r.x); }).join('') : str(bl.text);
+    var lines = 0;
+    if (bl.s === 'blank') lines = 1;
+    else if (text === '') lines = 1;
+    else {
+      var avail = 46488 - left;
+      text.replace(/\r/g, '').split('\n').forEach(function (line) { lines += Math.max(1, Math.ceil(textUnits(line) / Math.max(3, (avail / (pt * 100)) * 0.95))); });
+    }
+    // advance(HWPUNIT) = pt * ls% (1pt=100 HWPUNIT)
+    return lines * pt * lsEff + extra;
+  }
+  function estTableH(tbl, k) {
+    var cols = tbl.cols && tbl.cols.length ? tbl.cols : [1];
+    var nCols = cols.length;
+    var rows = tbl.rows || [];
+    var sum = 0; cols.forEach(function (c) { sum += Math.max(0, Number(c) || 0); }); if (sum <= 0) sum = nCols;
+    var totalW = tbl.w || 46490;
+    var colW = cols.map(function (c) { return Math.floor(Math.max(0, Number(c) || 0) / sum * totalW); });
+    var inM = tbl.inM || [360, 360, 141, 141];
+    var outM = tbl.outM || [140, 140, 140, 140];
+    var occ = [], placed = [];
+    for (var ri = 0; ri < rows.length; ri++) { occ[ri] = []; for (var cc = 0; cc < nCols; cc++) occ[ri][cc] = false; }
+    for (var r = 0; r < rows.length; r++) {
+      var cells = rows[r].cells || []; var c = 0;
+      for (var kk = 0; kk < cells.length; kk++) {
+        while (c < nCols && occ[r][c]) c++;
+        if (c >= nCols) break;
+        var cell = cells[kk] || {};
+        var cs = Math.max(1, Math.min(cell.cs || 1, nCols - c));
+        var rs = Math.max(1, Math.min(cell.rs || 1, rows.length - r));
+        placed.push({ cell: cell, row: r, col: c, cs: cs, rs: rs });
+        for (var dr = 0; dr < rs; dr++) for (var dc = 0; dc < cs; dc++) if (occ[r + dr]) occ[r + dr][c + dc] = true;
+        c += cs;
+      }
+    }
+    var cellPt = function (cell) {
+      var ch = (cell && cell.ch) || (cell && cell.hd ? 'th11' : 'td10');
+      var map = { td10: 10, rosterTd: 10, th11: 11, orgTh: 11, orgTdB: 10, orgTd: 10, orgTdRoot: 10, schTh: 11, schTd: 10, resTd: 12, resOrg: 10, boxTitle: 11, certCopyTitle: 16, td12: 12, signLabel: 11, signName: 11, logoPh: 10, rosterCo: 12, tocTitle: 20 };
+      return map[ch] != null ? map[ch] : 10;
+    };
+    var cellLs = function (cell) {
+      var p = (cell && cell.p) || (cell && cell.a === 'l' ? 'tl160' : (cell && cell.a === 'r' ? 'tr160' : 'tc160'));
+      var mm = p.match(/(\d{3})$/);
+      return mm ? Number(mm[1]) : 160;
+    };
+    var cellNeed = function (p, ln) {
+      var pt = cellPt(p.cell);
+      var lsEff = Math.max(45, Math.round(cellLs(p.cell) * k));
+      return (ln - 1) * pt * lsEff + pt * 100 + Math.round((inM[2] + inM[3]) * k);
+    };
+    var cellLines = function (p) {
+      if (!p.cell || p.cell.x == null || String(p.cell.x) === '') return 0;
+      var w = 0; for (var d0 = 0; d0 < p.cs; d0++) w += colW[p.col + d0];
+      return wrapCount(p.cell.x, cellPt(p.cell), Math.max(200, w - (inM[0] + inM[1])));
+    };
+    var rowH = rows.map(function (row, i) {
+      var base = row.h ? Math.round(row.h * k) : Math.round((tbl.h || 700) * k);
+      var needMax = 0;
+      placed.forEach(function (p) {
+        if (p.row === i && p.rs === 1) {
+          var ln = cellLines(p);
+          if (ln > 0) needMax = Math.max(needMax, cellNeed(p, ln));
+        }
+      });
+      return Math.max(base, needMax, 1);
+    });
+    placed.forEach(function (p) {
+      if (p.rs > 1) {
+        var ln2 = cellLines(p);
+        if (!ln2) return;
+        var need = cellNeed(p, ln2);
+        var have = 0;
+        for (var d2 = 0; d2 < p.rs && p.row + d2 < rowH.length; d2++) have += rowH[p.row + d2];
+        if (have < need) rowH[p.row + p.rs - 1] += (need - have);
+      }
+    });
+    var th = rowH.reduce(function (a, b) { return a + b; }, 0);
+    var oh = Math.round((outM[2] + outM[3]) * k);
+    return th + oh + 720;
+  }
+  function estPageH(pg, k) {
+    var blks = pg.blocks || [];
+    var h = 0;
+    blks.forEach(function (bl, i) {
+      if (bl.t === 'table') {
+        h += estTableH(bl, k) - 720;
+        if (i < blks.length - 1) h += 720;
+      } else h += estParaH(bl, k);
+    });
+    return h;
+  }
+  function fitKFor(pg) {
+    var e1 = estPageH(pg, 1);
+    if (e1 <= PAGE_BODY_H - 700) return 1;
+    var k = Math.max(0.45, Math.min(0.99, (PAGE_BODY_H - 1100) / e1));
+    for (var it = 0; it < 14; it++) {
+      var e2 = estPageH(pg, k);
+      if (e2 <= PAGE_BODY_H - 1000) break;
+      k = Math.max(0.38, k * (PAGE_BODY_H - 1050) / e2 * 0.997);
+    }
+    return k;
+  }
+  function applyAutoFit(pages) {
+    pages.forEach(function (pg) {
+      var k = fitKFor(pg);
+      // 줄간격만으로 0.86 미만까지 쥐어짜야 하면(행 높이·글자 높이 바닥에 걸려 실제로는 더 안 줄어듦)
+      // 빈 줄의 높이를 먼저 줄여 여유를 만든 뒤 다시 계산한다.
+      if (k < 0.86) {
+        var changed = false;
+        (pg.blocks || []).forEach(function (bl) {
+          if (bl.t === 'p' && bl.s === 'blank' && (bl.size || 12) >= 8) {
+            bl.size = Math.max(4, Math.round((bl.size || 12) * 0.38));
+            changed = true;
+          }
+        });
+        if (changed) k = fitKFor(pg);
+      }
+      k = Math.round(Math.max(0.38, Math.min(1, k)) * 1000) / 1000;
+      pg.fitK = k;
+      (pg.blocks || []).forEach(function (bl) { bl.k = k; });
+    });
+  }
+
   /* ---------- 문서 블록 모델 ---------- */
   // 블록 모양 이름은 hwpx.js의 STYLE 표·style.css의 .s-* 클래스와 같다.
   // 표: { t:'table', cols:[열너비 HWPUNIT], w:표 전체 너비 HWPUNIT, rows:[{h:행높이 HWPUNIT, cells:[셀]}],
@@ -694,13 +852,15 @@
     }
 
     // 서명부 오른쪽 회사 블록 — 테두리 없는 3행 표 (주소 / ㈜+회사명 / 대표이사+성명)
+    // 원본 양식: HY그래픽M 11pt 굵게, 3칸 모두 오른쪽 정렬, 표는 문단 오른쪽 정렬
     function companyBlock() {
       if (!companyAddress && !companyName && !ceoName) return [];
       var corp = splitCorp(companyName);
+      var ceoSpaced = ceoName ? ' ' + trim(ceoName).replace(/\s+/g, '').split('').join('    ') : '';
       var rows = [
-        { h: 3080, cells: [C(companyAddress || '', { cs: 3, ch: 'signLabel', p: 'tc200' })] },
-        { h: 2231, cells: [C(corp[0], { ch: 'signLabel', p: 'tc200' }), C(corp[1], { cs: 2, ch: 'signLabel', p: 'tc200' })] },
-        { h: 2231, cells: [C('대 표 이 사', { cs: 2, ch: 'signLabel', p: 'tc200' }), C(spacedName(ceoName), { ch: 'signLabel', p: 'tc200' })] }
+        { h: 3080, cells: [C(companyAddress || '', { cs: 3, ch: 'signLabel', p: 'tr160' })] },
+        { h: 2231, cells: [C(corp[0], { ch: 'signName', p: 'tr160' }), C(corp[1], { cs: 2, ch: 'signName', p: 'tr160' })] },
+        { h: 2231, cells: [C('대 표 이 사', { cs: 2, ch: 'signLabel', p: 'tr160' }), C(ceoSpaced, { ch: 'signName', p: 'tr160' })] }
       ];
       return [T([14010, 5094, 13411], rows, { w: 32515, bf: 'none', pa: 'right160', inM: [141, 141, 141, 141], outM: [140, 140, 140, 140] })];
     }
@@ -732,9 +892,13 @@
       B(12),
       P('coverProject', coverNameLines(projectName)),
       P('coverTitle', '착  수  계'),
-      B(52), B(52), B(52), B(40),
+      B(52), B(52), B(52), B(40), B(30),
       P('coverDate', m.coverMonth ? m.coverMonth : '(제출 연월)'),
-      B(60), B(60)
+      B(44), B(44), B(44), B(16), B(12), B(27), B(27),
+      // 표지 하단 로고 자리 — 원본 서식의 로고 박스(29332×3057 HWPUNIT)와 같은 위치·크기의 1칸 표
+      T([29332], [
+        { h: 3057, cells: [C('회사 로고', { ch: 'logoPh', p: 'tc160', bf: 'bd[tttt]' })] }
+      ], { w: 29332, bf: 'bd[tttt]', pa: 'center160', inM: [510, 510, 141, 141], outM: [283, 283, 283, 283] })
     ]);
 
     /* 2. 목차 */
@@ -759,99 +923,157 @@
     tocBlocks.push(P('tocMain', '6. 설계내역서'));
     addPage('toc', '목차', 'toc', tocBlocks);
 
-    /* 3. 과업수행조직표 */
+    /* 3. 과업수행조직표 — 원본 18행×20열 표(굵은 상자 0.4mm + 가는 연결선 0.12mm)를 분야 수·참여 인원에 따라 동적 생성 */
     var orgBlocks = [P('docTitle', '〈과업수행조직표〉'), B(50)];
     var ng = m.groups.length;
+    function bd(l, r, t, b) { return 'bd[' + l + r + t + b + ']'; }
     if (ng) {
       var orgCols = [];
-      for (var gi0 = 0; gi0 < ng; gi0++) {
-        if (gi0 < ng - 1) orgCols.push(3059, 3059, 500);
-        else orgCols.push(3059, 46059 - (ng - 1) * 6618 - 3059);
+      var orgNCols = 3 * ng - 1;
+      var gapW = 567;
+      var fieldW = Math.floor((46059 - (ng - 1) * gapW) / ng);
+      for (var fi = 0; fi < ng; fi++) {
+        var h1 = Math.floor(fieldW / 2), h2 = fieldW - h1;
+        orgCols.push(h1, h2);
+        if (fi < ng - 1) orgCols.push(gapW);
       }
-      var orgNCols = orgCols.length;
+      var sumW = orgCols.reduce(function (a, b) { return a + b; }, 0);
+      orgCols[orgCols.length - 1] += (46059 - sumW);
+      var prefixW = [0];
+      for (var ci = 0; ci < orgCols.length; ci++) prefixW.push(prefixW[ci] + orgCols[ci]);
+      // 사업책임기술인 상자: 표 가운데에 가까운 열 경계를 중심으로 좌우 대칭 확장 (원본은 가운데 3개 분야 폭 ≈ 19406)
+      var totalW = prefixW[orgNCols];
+      var mid = 1;
+      for (var bi = 1; bi < orgNCols; bi++) {
+        if (Math.abs(prefixW[bi] - totalW / 2) < Math.abs(prefixW[mid] - totalW / 2)) mid = bi;
+      }
+      var cStart = mid, cEnd = mid - 1;
+      while (cStart > 0 && cEnd < orgNCols - 1) {
+        var curW = prefixW[cEnd + 1] - prefixW[cStart];
+        var nextW = prefixW[cEnd + 2] - prefixW[cStart - 1];
+        if (cEnd >= cStart && Math.abs(nextW - 19406) > Math.abs(curW - 19406)) break;
+        cStart--; cEnd++;
+      }
+      var rootSpan = cEnd - cStart + 1;
       var orgRows = [];
-      // 사업책임기술인 머리 상자
-      orgRows.push({ h: 2268, cells: [C('사업책임기술인', { cs: orgNCols, ch: 'orgTh', hd: true, bf: 'box40', p: 'tc160' })] });
-      var cw = Math.max(1, Math.floor(orgNCols / 4));
-      var startCol = Math.max(0, Math.floor((orgNCols - 2 * cw) / 2));
-      var endCol = orgNCols - startCol - 2 * cw;
+      var noneCell = function (cs) { return C('', { cs: cs, ch: 'orgTd', bf: bd('x', 'x', 'x', 'x'), p: 'tc160' }); };
+      // R0: 사업책임기술인 헤더 (가운데 상자 안 병합)
+      var r0 = [];
+      if (cStart > 0) r0.push(noneCell(cStart));
+      r0.push(C('사업책임기술인', { cs: rootSpan, ch: 'orgTh', hd: true, bf: bd('k', 'k', 'k', 'k'), p: 'tc160' }));
+      if (cEnd < orgNCols - 1) r0.push(noneCell(orgNCols - 1 - cEnd));
+      orgRows.push({ h: 2268, cells: r0 });
+      // R1: 등급 | 성명 (두 칸)
+      var r1 = [];
+      if (cStart > 0) r1.push(noneCell(cStart));
       if (m.lead) {
-        var leadCells = [];
-        if (startCol > 0) leadCells.push(C('', { cs: startCol, ch: 'orgTd', bf: 'none', p: 'tc160' }));
-        leadCells.push(C(m.lead.gradeLabel || '', { cs: cw, ch: 'orgTd', bf: 'box40', p: 'tc160' }));
-        leadCells.push(C(m.lead.name, { cs: cw, ch: 'orgTd', bf: 'box40', p: 'tc160' }));
-        if (endCol > 0) leadCells.push(C('', { cs: endCol, ch: 'orgTd', bf: 'none', p: 'tc160' }));
-        orgRows.push({ h: 2268, cells: leadCells });
+        r1.push(C(m.lead.gradeLabel || '', { cs: mid - cStart, ch: 'orgTdRoot', bf: bd('k', 'k', 'k', 'k'), p: 'tc160' }));
+        r1.push(C(m.lead.name, { cs: cEnd - mid + 1, ch: 'orgTdRoot', bf: bd('k', 'k', 'k', 'k'), p: 'tc160' }));
       } else {
-        orgRows.push({ h: 2268, cells: [C('사업책임기술인 미지정', { cs: orgNCols, ch: 'orgTd', bf: 'box40', p: 'tc160' })] });
+        r1.push(C('사업책임기술인 미지정', { cs: rootSpan, ch: 'orgTdRoot', bf: bd('k', 'k', 'k', 'k'), p: 'tc160' }));
       }
-      // 분야별 책임기술인 상자
-      var fhCells = [];
+      if (cEnd < orgNCols - 1) r1.push(noneCell(orgNCols - 1 - cEnd));
+      orgRows.push({ h: 2268, cells: r1 });
+      // R2: 가로 연결선(버스) + 사업책임 상자 중앙에서 내려오는 세로 연결선
+      var busStart = 1, busEnd = 3 * ng - 3;
+      var r2 = [];
+      for (var c2 = 0; c2 < orgNCols; c2++) {
+        var L2 = (c2 === mid) ? 'k' : 'x';
+        var R2 = (c2 === mid - 1) ? 'k' : 'x';
+        var B2 = (busStart <= c2 && c2 <= busEnd) ? 'k' : 'x';
+        r2.push(C('', { ch: 'orgTd', bf: bd(L2, R2, 'x', B2), p: 'tc160' }));
+      }
+      orgRows.push({ h: 1134, cells: r2 });
+      // R3: 각 분야 책임기술인 상자 위로 내려오는 세로 연결선
+      var r3 = [];
+      for (var c3 = 0; c3 < orgNCols; c3++) {
+        var mod = c3 % 3;
+        if (mod === 0) r3.push(C('', { ch: 'orgTd', bf: bd('x', 'k', 'x', 'k'), p: 'tc160' }));
+        else if (mod === 1) r3.push(C('', { ch: 'orgTd', bf: bd('k', 'x', 'x', 'k'), p: 'tc160' }));
+        else r3.push(noneCell(1));
+      }
+      orgRows.push({ h: 1417, cells: r3 });
+      // R4: 분야별 책임기술인 헤더 (○○분야 / 책임기술인)
+      var r4 = [];
       m.groups.forEach(function (g, gi) {
-        var label = C(g.name + '분야\n책임기술인', { cs: 2, ch: 'orgTdB', hd: true, bf: 'box40', p: 'tc160' });
-        fhCells.push(label);
-        if (gi < ng - 1) fhCells.push(C('', { cs: 1, ch: 'orgTd', bf: 'none', p: 'tc160' }));
+        r4.push(C(g.name + '분야\n책임기술인', { cs: 2, ch: 'orgTdB', hd: true, bf: bd('k', 'k', 'k', 'k'), p: 'tc160' }));
+        if (gi < ng - 1) r4.push(noneCell(1));
       });
-      orgRows.push({ h: 3402, cells: fhCells });
-      // 분야 책임기술자 (등급 | 성명)
-      var flCells = [];
+      orgRows.push({ h: 3402, cells: r4 });
+      // R5: 분야 책임기술인 등급 | 성명
+      var r5 = [];
       m.groups.forEach(function (g, gi) {
         var pv = g.lead;
-        flCells.push(C(pv ? spacedGrade(pv.grade) : '', { ch: 'orgTd', bf: 'grid12', p: 'tc160' }));
-        flCells.push(C(pv ? pv.name : '', { ch: 'orgTd', bf: 'grid12', p: 'tc160' }));
-        if (gi < ng - 1) flCells.push(C('', { cs: 1, ch: 'orgTd', bf: 'none', p: 'tc160' }));
+        r5.push(C(pv ? spacedGrade(pv.grade) : '', { ch: 'orgTd', bf: bd('k', 't', 't', 'k'), p: 'tc160' }));
+        r5.push(C(pv ? pv.name : '', { ch: 'orgTd', bf: bd('t', 'k', 't', 'k'), p: 'tc160' }));
+        if (gi < ng - 1) r5.push(noneCell(1));
       });
-      orgRows.push({ h: 3402, cells: flCells });
-      // 참여기술인 머리
-      var mhCells = [];
+      orgRows.push({ h: 3402, cells: r5 });
+      // R6: 책임기술인 상자 → 참여기술인 상자 세로 연결선 (가는 선)
+      var r6 = [];
+      for (var c6 = 0; c6 < orgNCols; c6++) {
+        if (c6 % 3 === 0) r6.push(C('', { ch: 'orgTd', bf: bd('x', 't', 'x', 'x'), p: 'tc160' }));
+        else r6.push(noneCell(1));
+      }
+      orgRows.push({ h: 1417, cells: r6 });
+      // R7: 참여기술인 헤더 (분야별)
+      var r7 = [];
       m.groups.forEach(function (g, gi) {
-        mhCells.push(C('참여기술인', { cs: 2, ch: 'orgTdB', hd: true, bf: 'box40', p: 'tc160' }));
-        if (gi < ng - 1) mhCells.push(C('', { cs: 1, ch: 'orgTd', bf: 'none', p: 'tc160' }));
+        var hasM = g.members.length > 0;
+        r7.push(C('참여기술인', { cs: 2, ch: 'orgTdB', hd: true, bf: bd('k', 'k', 'k', hasM ? 't' : 'k'), p: 'tc160' }));
+        if (gi < ng - 1) r7.push(noneCell(1));
       });
-      orgRows.push({ h: 2268, cells: mhCells });
-      // 참여기술인 행
+      orgRows.push({ h: 2268, cells: r7 });
+      // R8~: 참여기술인 명단 (분야별 인원 수만큼 행 반복, 적은 분야는 빈 칸으로 테두리 없음)
       var maxM = 0;
       m.groups.forEach(function (g) { maxM = Math.max(maxM, g.members.length); });
       for (var mi = 0; mi < maxM; mi++) {
         var mcells = [];
         m.groups.forEach(function (g, gi) {
           var pv = g.members[mi];
-          mcells.push(C(pv ? spacedGrade(pv.grade) : '', { ch: 'orgTd', bf: 'grid12', p: 'tc160' }));
-          mcells.push(C(pv ? pv.name : '', { ch: 'orgTd', bf: 'grid12', p: 'tc160' }));
-          if (gi < ng - 1) mcells.push(C('', { cs: 1, ch: 'orgTd', bf: 'none', p: 'tc160' }));
+          var last = (mi === g.members.length - 1);
+          if (pv) {
+            mcells.push(C(spacedGrade(pv.grade), { ch: 'orgTd', bf: bd('k', 't', 't', last ? 'k' : 't'), p: 'tc160' }));
+            mcells.push(C(pv.name, { ch: 'orgTd', bf: bd('t', 'k', 't', last ? 'k' : 't'), p: 'tc160' }));
+          } else {
+            mcells.push(noneCell(1));
+            mcells.push(noneCell(1));
+          }
+          if (gi < ng - 1) mcells.push(noneCell(1));
         });
         orgRows.push({ h: 2835, cells: mcells });
       }
-      orgBlocks.push(T(orgCols, orgRows, { w: 46059, inM: [120, 120, 141, 141], outM: [0, 0, 0, 0] }));
+      orgBlocks.push(T(orgCols, orgRows, { w: 46059, bf: 'none', inM: [142, 142, 0, 0], outM: [0, 0, 0, 0], pa: 'left160' }));
     } else {
       orgBlocks.push(P('body', '참여자 명단을 입력하면 분야별 조직표가 자동으로 만들어집니다.'));
     }
     addPage('org', '조직표', 'org', orgBlocks);
 
-    /* 4. 착수계 */
+    /* 4. 착수계 — 착수계 제목 맨 위, 감독관 경유 상자 그 아래 오른쪽, 회사정보·귀하까지 한 쪽에 수납 */
     addPage('chaksu-div', '1. 착수계', 'chaksu', [P('divider', '1. 착  수  계')]);
     var ckBlocks = [
-      B(48),
-      T([35561, 8776, 2153], [
-        { h: 2278, cells: [C('', { bf: 'none', ch: 'td10', p: 'tc160' }), C('감독관 경유', { bf: 'box40', ch: 'boxTitle', p: 'tc160' }), C('', { bf: 'none', ch: 'td10', p: 'tc160' })] },
-        { h: 3185, cells: [C('', { bf: 'none', ch: 'td10', p: 'tc160' }), C('', { bf: 'box40', ch: 'td10', p: 'tc160' }), C('', { bf: 'none', ch: 'td10', p: 'tc160' })] }
-      ], { w: 46490, bf: 'none', inM: [140, 140, 141, 141], outM: [140, 140, 140, 140] }),
       P('docTitle', '착     수     계'),
-      B(60),
+      B(10),
+      T([8776], [
+        { h: 2278, cells: [C('감독관 경유', { bf: 'box40', ch: 'boxTitle', p: 'tc160' })] },
+        { h: 3185, cells: [C('', { bf: 'box40', ch: 'td10', p: 'tc160' })] }
+      ], { w: 8776, bf: 'box40', pa: 'right160', inM: [140, 140, 140, 140], outM: [140, 140, 140, 140] }),
+      B(24),
       P('formB', '용  역  명 : ' + projectName),
       P('formB', '계 약 금  액 : ' + m.amountKor + '  (￦' + m.amountComma + ')'),
-      P('formB', '계약년월일 : ' + fmtKoreanDate(m.contractDate)),
-      P('formB', '착수년월일 : ' + fmtKoreanDate(m.startDate)),
-      P('formB', '준공(예정)년월일 : ' + fmtKoreanDate(m.endDate)),
-      B(70),
+      P('formB', '계약년월일 : ' + (m.contractDate ? fmtKoreanYMForm(m.contractDate) : '')),
+      P('formB', '착수년월일 : ' + (m.startDate ? fmtKoreanYMForm(m.startDate) : '')),
+      P('formB', '준공(예정)년월일 : ' + (m.endDate ? fmtKoreanDateFull(m.endDate) : '')),
+      B(28), B(28),
       P('submitStmt', '위와 같이 착수계를 제출합니다.'),
-      B(16),
-      P('dateBold', fmtKoreanDate(m.submitDate)),
-      B(24), B(24), B(24), B(24)
-    ];
+      B(20),
+      P('dateBold', m.submitDate ? fmtKoreanYMDate(m.submitDate) : ''),
+      B(24), B(20)
+    ].concat(companyBlock()).concat([
+      B(24), B(24), B(24),
+      clientLine()
+    ]);
     addPage('chaksu', '착수계', 'chaksu', ckBlocks);
-    // 회사 블록(주소·회사명·대표이사)과 수신처는 원본처럼 다음 장에 이어진다.
-    addPage('chaksu-sign', '착수계 (서명·수신처)', 'chaksu', companyBlock().concat([B(24), B(24), B(24), clientLine()]));
 
     /* 5. 선임계 */
     addPage('seonim-div', '2. 선임계', 'seonim', [P('divider', '2. 선  임  계')]);
@@ -877,24 +1099,25 @@
         stmt = '상기 분야책임기술인 ' + withJosa(spacedName(pv.name), '을', '를') + ' 선임하였기에 재직증명서 및 경력증명서, 국가기술자격증 사본을 첨부하여 제출합니다.';
       }
       var bl = [
-        P('docTitle', title), B(22), B(22),
+        P('docTitle', title),
+        B(36), B(15),
         P('formB', '용  역  명 : ' + projectName),
         P('formB', '계 약 금  액 : ' + m.amountKor + '  (￦' + m.amountComma + ')'),
         B(22),
-        P('seonimLine', label + ' :  성      명 : ' + spacedName(pv.name)),
-        P('seonimIndent', '주      소 : ' + pv.address),
-        P('seonimIndent', '주민등록번호 : ' + pv.rrn),
-        P('seonimIndent', '기술면허종별 : ' + pv.license),
-        P('seonimIndent', '기술면허번호 : ' + pv.licenseNo),
-        B(22),
+        P('seonimLine', label + ' :  성  명 : ' + spacedName3(pv.name)),
+        P('seonimIndent', '   주  소 : ' + pv.address),
+        P('seonimIndent', '   주민등록번호 : ' + pv.rrn),
+        P('seonimIndent', '   기술면허종별 : ' + pv.license),
+        P('seonimIndent', '   기술면허번호 : ' + pv.licenseNo),
+        B(36),
         P('body250', stmt),
-        B(22),
-        P('dateBold', fmtKoreanDate(m.submitDate)),
-        B(24), B(24)
-      ];
-      bl = bl.concat(companyBlock());
-      bl.push(B(24));
-      bl.push(clientLine());
+        B(24),
+        P('dateBold', m.submitDate ? fmtKoreanYMDate(m.submitDate) : ''),
+        B(24), B(20), B(20)
+      ].concat(companyBlock()).concat([
+        B(24), B(24), B(24),
+        clientLine()
+      ]);
       addPage('seonim-' + i, title, 'seonim', bl, { seonimTitle: title, seonimKind: en.kind });
     });
 
@@ -911,36 +1134,56 @@
       var lp = m.lead;
       var rsBlocks = [P('resumeTitle', '이     력     서')];
       rsBlocks.push(T([10556, 1468, 35596], [
-        { h: 3000, cells: [C('성           명', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(lp.name, { ch: 'resTd', a: 'l', p: 'tl160' })] },
-        { h: 3000, cells: [C('현    주    소', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(lp.address, { ch: 'resTd', a: 'l', p: 'tl160' })] },
-        { h: 3000, cells: [C('생  년  월  일', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(lp.birth, { ch: 'resTd', a: 'l', p: 'tl160' })] },
-        { h: 3000, cells: [C('주 민 등 록 번 호', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(lp.rrn, { ch: 'resTd', a: 'l', p: 'tl160' })] }
+        { h: 3000, cells: [C('성           명 ', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(lp.name, { ch: 'resTd', a: 'l', p: 'tl160' })] },
+        { h: 3000, cells: [C('현    주    소 ', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(lp.address, { ch: 'resTd', a: 'l', p: 'tl160' })] },
+        { h: 3000, cells: [C('생  년  월  일 ', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(lp.birth, { ch: 'resTd', a: 'l', p: 'tl160' })] },
+        { h: 3000, cells: [C('주 민 등 록 번 호 ', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(lp.rrn, { ch: 'resTd', a: 'l', p: 'tl160' })] }
       ], { w: 47620, bf: 'none', inM: [140, 140, 140, 140], outM: [138, 138, 138, 138] }));
       rsBlocks.push(B(22), B(22));
       rsBlocks.push(P('resumeH1', '학  력  사  항'));
       var eduLines = splitDetailLines(lp.education);
       var eduRows = eduLines.length ? eduLines.map(function (line) {
         var parts = splitPipe(line);
-        return { h: 1700, cells: [C(parts[0], { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(parts[1], { ch: 'resTd', a: 'l', p: 'tl160' })] };
-      }) : [{ h: 1700, cells: [C('', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C('', { ch: 'resTd', a: 'l', p: 'tl160' })] }];
+        return { h: 1482, cells: [C(parts[0], { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(parts[1], { ch: 'resTd', a: 'l', p: 'tl160' })] };
+      }) : [{ h: 1482, cells: [C('', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C('', { ch: 'resTd', a: 'l', p: 'tl160' })] }];
       rsBlocks.push(T([8000, 1400, 24600], eduRows, { w: 34000, bf: 'none', inM: [510, 510, 141, 141], outM: [138, 138, 138, 138] }));
       rsBlocks.push(B(22), B(22));
       rsBlocks.push(P('h2', '경  력  사  항'));
       var careerLines = splitDetailLines(lp.career);
       var careerRows = careerLines.length ? careerLines.map(function (line) {
         var parts = splitCareerLine(line);
-        return { h: 1500, cells: [
+        return { h: 1482, cells: [
           C(parts[0], { ch: 'resTd', p: 'tc160' }), C('–', { ch: 'resTd', p: 'tc160' }), C(parts[1], { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }),
           C(parts[2], { ch: 'resOrg', a: 'l', p: 'tl160' })
         ] };
-      }) : [{ h: 1500, cells: [C('', { ch: 'resTd', p: 'tc160' }), C('–', { ch: 'resTd', p: 'tc160' }), C('', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C('', { ch: 'resOrg', a: 'l', p: 'tl160' })] }];
+      }) : [{ h: 1482, cells: [C('', { ch: 'resTd', p: 'tc160' }), C('–', { ch: 'resTd', p: 'tc160' }), C('', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C('', { ch: 'resOrg', a: 'l', p: 'tl160' })] }];
       rsBlocks.push(T([8912, 2152, 8912, 2152, 24477], careerRows, { w: 46605, bf: 'none', inM: [510, 510, 141, 141], outM: [138, 138, 138, 138] }));
       rsBlocks.push(B(22), B(22));
       rsBlocks.push(P('h2', '자 격 및 면 허'));
       var licText = [lp.license, lp.licenseNo ? '(' + lp.licenseNo + ')' : ''].filter(function (x) { return x; }).join(' ');
       rsBlocks.push(T([7779, 1303, 28721], [
-        { h: 1500, cells: [C(lp.licenseDate, { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(licText, { ch: 'resTd', a: 'l', p: 'tl160' })] }
+        { h: 1482, cells: [C(lp.licenseDate, { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(licText, { ch: 'resTd', a: 'l', p: 'tl160' })] }
       ], { w: 37803, bf: 'none', inM: [510, 510, 141, 141], outM: [138, 138, 138, 138] }));
+      // 경력증명서 PDF에서 불러온 주요 사업경력 (데이터가 있을 때만 추가, 최신 RESUME_PROJECT_MAX건까지)
+      var projList = Array.isArray(lp.projects) ? lp.projects : [];
+      if (projList.length) {
+        var shownProj = projList.slice(0, RESUME_PROJECT_MAX);
+        rsBlocks.push(B(14));
+        rsBlocks.push(P('h2', '주 요 사 업 경 력'));
+        var projRows = shownProj.map(function (pr) {
+          var per = projPeriodText(pr);
+          var extra = [pr.client, pr.task].filter(function (x) { return trim(x); }).join(' · ');
+          var txt = trim(pr.name) + (extra ? ' (' + extra + ')' : '');
+          return { h: 1482, cells: [
+            C(per, { ch: 'resOrg', p: 'tc160' }),
+            C(txt, { ch: 'resOrg', a: 'l', p: 'tl160' })
+          ] };
+        });
+        rsBlocks.push(T([8600, 38005], projRows, { w: 46605, bf: 'none', inM: [510, 510, 141, 141], outM: [138, 138, 138, 138] }));
+        var projTotal = lp.projectsTotal || projList.length;
+        var note = '※ 경력증명서 기술경력 ' + projTotal + '건 중 최신 ' + shownProj.length + '건을 표시했습니다.' + (projTotal > shownProj.length ? ' 나머지는 첨부한 경력증명서로 확인합니다.' : '');
+        rsBlocks.push(P('resNote', note));
+      }
       addPage('resume', '사업책임 이력서', 'resume', rsBlocks);
     } else {
       addPage('resume', '사업책임 이력서', 'resume', [
@@ -949,15 +1192,17 @@
       ]);
     }
 
-    /* 8. 자격증 사본 페이지 */
+    /* 8. 자격증 사본 페이지 — 원본: 3행 큰 테두리(제목 밑 가름선만), 맨 아래 오른쪽에 [원본대조필][(인)] 2칸 상자 */
     var certCopyN = Math.min(Math.max(m.counts.certCopies, 1), 40);
     for (var ci = 0; ci < certCopyN; ci++) {
       addPage('certcopy-' + ci, '자격증 사본 ' + (ci + 1), 'certcopy', [
-        T([44899], [
-          { h: 5924, cells: [C('자 격 증  사 본', { ch: 'certCopyTitle', p: 'tc160' })] },
-          { h: 52442, cells: [C('', { ch: 'td10', p: 'tc160' })] },
-          { h: 9399, cells: [C('원본대조필  (인)', { ch: 'td12', p: 'tr160' })] }
-        ], { w: 44899, inM: [510, 510, 141, 141], outM: [140, 140, 140, 140] })
+        T([33282, 7789, 3828], [
+          { h: 5924, cells: [C('자 격 증  사 본', { cs: 3, ch: 'certCopyTitle', p: 'tc160', bf: 'bd[tttt]' })] },
+          { h: 52442, cells: [C('', { cs: 3, ch: 'td10', p: 'tc160', bf: 'bd[tttx]' })] },
+          { h: 700, cells: [C('', { ch: 'td10', p: 'tc160', bf: 'bd[txxx]' }), C('', { ch: 'td10', p: 'tc160', bf: 'bd[xxxx]' }), C('', { ch: 'td10', p: 'tc160', bf: 'bd[xtxx]' })] },
+          { h: 2980, cells: [C('', { ch: 'td10', p: 'tc160', bf: 'bd[txxx]' }), C('원본대조필', { ch: 'td12', p: 'tc160', bf: 'bd[tttt]' }), C('(인)', { ch: 'td12', p: 'tc160', bf: 'bd[tttt]' })] },
+          { h: 5719, cells: [C('', { ch: 'td10', p: 'tc160', bf: 'bd[txxt]' }), C('', { ch: 'td10', p: 'tc160', bf: 'bd[xxxt]' }), C('', { ch: 'td10', p: 'tc160', bf: 'bd[xtxt]' })] }
+        ], { w: 44899, bf: 'none', inM: [510, 510, 141, 141], outM: [140, 140, 140, 140] })
       ]);
     }
 
@@ -966,13 +1211,13 @@
     addPage('security-rep', '대표자용 보안각서', 'security', [
       P('securityTitle', '보    안    각    서'),
       B(24),
-      P('body', '본인은 ' + fmtKoreanDate(m.submitDate) + ' ' + withJosa(client, '과', '와') + ' 계약 체결한 「' + projectName + '」을 시행함에 있어 다음 사항을 준수할 것을 각서로 제출합니다.'),
+      P('body', '본인은 ' + (m.submitDate ? fmtKoreanYMBody(m.submitDate) : '') + ' ' + withJosa(client, '과', '와') + ' 계약 체결한 「' + projectName + '」을 시행함에 있어 다음 사항을 준수할 것을 각서로 제출합니다.'),
       B(24),
       P('body', '1. 본인은 본 용역을 시행함에 있어 계약서 및 과업지시서상의 제반 보안사항을 철저히 이행할 것임은 물론 용역과업 수행 전에 용역 참여자 전원에 대하여 보안교육을 실시하고 보안각서를 징구하여 용역 시행부서에 제출할 것임.'),
       B(24),
       P('body', '2. 본인은 물론 당회사 직원이 보안 사항을 외부에 누설시켜 중대한 문제점을 야기시켰을 경우에는 누설자가 보안관계 제법규에 의거 처벌받음은 물론 회사에 대한 어떠한 제재조치를 취하여도 이의를 제기하지 않을 것임.'),
       B(24), B(24), B(24),
-      P('dateBold', fmtKoreanDate(m.submitDate)),
+      P('dateBold', m.submitDate ? fmtKoreanYMDate(m.submitDate) : ''),
       B(24), B(24), B(24)
     ].concat(companyBlock()).concat([
       B(24), B(24),
@@ -1004,10 +1249,11 @@
     }
     addPage('security-member', '참여자 연명 보안각서', 'security', [
       P('docTitleDotum', '〈보  안  각  서〉'),
+      P('body', '본인은 ' + (m.submitDate ? fmtKoreanYMBody(m.submitDate) : '') + ' ' + withJosa(client, '과', '와') + ' 계약·체결한 『' + projectName + '』을 수행함에 있어 계약서 및 과업지시서상의 제반 보안사항을 철저히 이행할 것이며, 보안사항을 누설시켜 중대한 문제점이 발생하였을 시는 어떠한 책임이라도 질 것임을 서약합니다.'),
       B(12),
-      P('body', '본인은 ' + fmtKoreanDate(m.submitDate) + ' ' + withJosa(client, '과', '와') + ' 계약·체결한 『' + projectName + '』을 수행함에 있어 계약서 및 과업지시서상의 제반 보안사항을 철저히 이행할 것이며, 보안사항을 누설시켜 중대한 문제점이 발생하였을 시는 어떠한 책임이라도 질 것임을 서약합니다.'),
-      P('dateRight', fmtKoreanDate(m.submitDate)),
-      P('body130', companyName),
+      P('dateRight', m.submitDate ? fmtKoreanYMBody(m.submitDate) : ''),
+      B(12),
+      P('body130', (splitCorp(companyName)[0] || '') + splitCorp(companyName)[1]),
       T([6634, 8030, 5517, 7929, 8572, 5383, 4192], secRows, { w: 46257, thBf: 'F1', inM: [140, 140, 140, 140], outM: [0, 0, 0, 0] }),
       B(24),
       clientLine()
@@ -1028,24 +1274,28 @@
         var per = m.periodOf(pv);
         var lic = [pv.license, pv.licenseNo].filter(function (x) { return x; }).join('\n');
         rosterRows.push({ h: 2864, cells: [
-          C(ei === 0 ? g.name : '', { ch: 'td10', p: 'tc160' }),
-          C(pv.roleLabel, { ch: 'td10', p: 'tc160' }),
-          C(per.replace(/\s*~\s*/, '\n~'), { ch: 'td10', p: 'tc160' }),
-          C(pv.name, { ch: 'td10', p: 'tc160' }),
-          C(pv.rrn, { ch: 'td10', p: 'tc160' }),
-          C(lic || '-', { ch: 'td10', p: 'tc160' }),
-          C(pv.note, { ch: 'td10', a: 'l', p: 'tl160' })
+          C(ei === 0 ? g.name : '', { ch: 'rosterTd', p: 'tc150' }),
+          C(pv.roleLabel, { ch: 'rosterTd', p: 'tc150' }),
+          C(per.replace(/\s*~\s*/, '\n〜'), { ch: 'rosterTd', p: 'tc150' }),
+          C(pv.name, { ch: 'rosterTd', p: 'tc150' }),
+          C(pv.rrn, { ch: 'rosterTd', p: 'tc150' }),
+          C(lic || '-', { ch: 'rosterTd', p: 'tc150' }),
+          C(pv.note, { ch: 'rosterTd', a: 'l', p: 'tl150' })
         ] });
       });
     });
     if (!m.groups.length) {
       rosterRows.push({ h: 2864, cells: [C('참여자 명단을 입력하면 과업참여기술자 명단 표가 자동으로 만들어집니다.', { cs: 7, ch: 'td10', p: 'tc160' })] });
     }
+    var rosterPeriod = (m.startDate || m.endDate) ? (fmtDash(m.startDate).replace(/-/g, '.') + '. ∼ ' + fmtDash(m.endDate).replace(/-/g, '.') + '.') : '';
     addPage('roster', '과업참여기술자 명단', 'roster', [
       B(24),
       P('docTitle', '〈과업참여기술자 명단〉'),
       P('rosterLine', '용  역  명 : ' + projectName),
-      P('rosterLine130', '용  역  기  간 : ' + fmtDash(m.startDate).replace(/-/g, '.') + '. ∼ ' + fmtDash(m.endDate).replace(/-/g, '.') + '.        ' + companyName),
+      P('rosterLine130', '', { runs: [
+        { x: '용  역  기  간 : ' + rosterPeriod + '        ', ch: 'body' },
+        { x: companyName, ch: 'rosterCo' }
+      ] }),
       T([6033, 8091, 7386, 4184, 7629, 9693, 3296], rosterRows, { w: 46312, thBf: 'EA', inM: [140, 140, 140, 140], outM: [140, 140, 140, 140] }),
       clientLine()
     ]);
@@ -1078,6 +1328,7 @@
     /* 12. 설계내역서 */
     addPage('design-div', '6. 설계내역서', 'design', [P('divider', '6. 설계내역서')]);
 
+    applyAutoFit(pages);
     return { model: m, pages: pages };
   }
 
@@ -1091,13 +1342,53 @@
     var dp = parts[0];
     var seg = dp.split(/\s*[~∼～]\s*/);
     var start = trim(seg[0] || ''), end = trim(seg[1] || '');
+    if (end === '현재') end = '현    재';
     return [start, end, parts[1]];
+  }
+  var RESUME_PROJECT_MAX = 3;
+  function ymDot(s) {
+    var m = str(s).match(/^\s*(\d{4})\s*[.\-\/]\s*(\d{1,2})/);
+    return m ? m[1] + '. ' + pad2(+m[2]) : trim(s);
+  }
+  function projPeriodText(pr) {
+    pr = pr || {};
+    var a = str(pr.start).match(/^\s*(\d{4})\s*[.\-\/]\s*(\d{1,2})/);
+    var e0 = trim(pr.end);
+    var b = (!e0 || e0 === '현재' || /근\s*무\s*중/.test(e0)) ? '현재' : (function () {
+      var m = e0.match(/^\s*(\d{4})\s*[.\-\/]\s*(\d{1,2})/);
+      return m ? m[1] + '.' + pad2(+m[2]) : e0;
+    })();
+    return (a ? a[1] + '.' + pad2(+a[2]) : trim(pr.start)) + '~' + b;
   }
   function spacedGrade(grade) {
     var g = trim(grade);
     if (!g) return '';
     if (g.length === 2) return g.charAt(0) + '  ' + g.charAt(1);
     return g;
+  }
+  // 줄바꿈 예상 줄 수 — HWP/브라우저 인쇄 공통 (한글 1.0em, 영문·공백 0.5em, 보수적으로 0.93배)
+  function textUnits(s) {
+    var u = 0;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      var c = s.charCodeAt(i);
+      if (c > 0x2E80) u += 1.0;                       // 한글·한자·전각 기호
+      else if (ch === ' ') u += 0.35;                  // 공백
+      else if (ch === '.' || ch === ',' || ch === ':' || ch === ';' || ch === '·' || ch === '-' || ch === '~') u += 0.3;
+      else u += 0.5;                                   // 영문·숫자 등
+    }
+    return u;
+  }
+  function wrapCount(text, pt, availHwput) {
+    var t = str(text).replace(/\r/g, '');
+    if (!t) return 0;
+    var em = Math.max(1, (Number(availHwput) || 46488) / (Math.max(1, Number(pt) || 12) * 100));
+    var cap = Math.max(3, em * 0.95);
+    var total = 0;
+    t.split('\n').forEach(function (line) {
+      total += Math.max(1, Math.ceil(textUnits(line) / cap));
+    });
+    return total;
   }
   function leadSummary(lead) {
     if (!lead) return '사업책임기술인 미지정';
@@ -1341,6 +1632,286 @@
     };
   }
 
+  /* ---------- 건설기술인 경력증명서(별지 제18호) 텍스트 파싱 ---------- */
+  // pdf.js textContent.items → 위치 기반 줄·구획 복원 (모두 브라우저 로컬에서만 처리)
+  function pdfItemsToLines(items, pageH) {
+    pageH = Number(pageH) || 842;
+    var toks = [];
+    (items || []).forEach(function (it) {
+      if (!it || typeof it.str !== 'string') return;
+      var s = it.str.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!s) return;
+      var tr = it.transform || [1, 0, 0, 1, 0, 0];
+      var x = Number(tr[4]) || 0;
+      var y = pageH - (Number(tr[5]) || 0);
+      var w = Number(it.width) || 0;
+      toks.push({ s: s, x: x, y: y, w: w });
+    });
+    toks.sort(function (a, b) { return (a.y - b.y) || (a.x - b.x); });
+    var raw = [];
+    toks.forEach(function (t) {
+      var ln = null;
+      for (var i = raw.length - 1; i >= 0; i--) {
+        if (Math.abs(raw[i].y - t.y) <= 2.0) { ln = raw[i]; break; }
+      }
+      if (!ln) { ln = { y: t.y, items: [] }; raw.push(ln); }
+      ln.items.push(t);
+    });
+    var out = [];
+    raw.forEach(function (ln) {
+      ln.items.sort(function (a, b) { return a.x - b.x; });
+      var segs = [];
+      var cur = null;
+      ln.items.forEach(function (it) {
+        if (!cur) { cur = { x: it.x, x1: it.x + it.w, t: it.s }; return; }
+        var gap = it.x - cur.x1;
+        if (gap > 5.0) {
+          segs.push(cur);
+          cur = { x: it.x, x1: it.x + it.w, t: it.s };
+        } else {
+          if (gap > 0.7) cur.t += ' ';
+          cur.t += it.s;
+          if (it.x + it.w > cur.x1) cur.x1 = it.x + it.w;
+        }
+      });
+      if (cur) segs.push(cur);
+      var sum = 0;
+      ln.items.forEach(function (i2) { sum += i2.y; });
+      out.push({ y: Math.round(sum / ln.items.length * 10) / 10, segs: segs });
+    });
+    out.sort(function (a, b) { return a.y - b.y; });
+    return out;
+  }
+
+  function pickBand(lines, xlo, xhi, ylo, yhi) {
+    var parts = [];
+    lines.forEach(function (l) {
+      if (l.y < ylo || l.y > yhi) return;
+      l.segs.forEach(function (s) {
+        if (s.x >= xlo && s.x < xhi) parts.push({ y: l.y, x: s.x, t: s.t });
+      });
+    });
+    parts.sort(function (a, b) { return (a.y - b.y) || (a.x - b.x); });
+    return parts.map(function (p) { return p.t; }).join(' ').replace(/\s+/g, ' ').trim();
+  }
+  function cleanDashDate(s) { return str(s).replace(/[^0-9.]/g, ''); }
+  function fmtCertDateDot(s) {
+    var m = cleanDashDate(s).match(/^(\d{4})\.(\d{2})\.(\d{2})/);
+    return m ? m[1] + '. ' + m[2] + '. ' + m[3] : trim(s);
+  }
+  function fmtCertYearMonth(s) {
+    var m = cleanDashDate(s).match(/^(\d{4})\.(\d{2})/);
+    return m ? m[1] + '. ' + m[2] : trim(s);
+  }
+  function certBirthText(raw) {
+    var m = str(raw).match(/^(\d{2})\.(\d{2})\.(\d{2})/);
+    if (!m) return trim(raw);
+    var yy = +m[1];
+    var y = yy <= 26 ? 2000 + yy : 1900 + yy;
+    return y + '년  ' + m[2] + '월  ' + m[3] + '일';
+  }
+  function certRrnPrefix(raw) {
+    var m = str(raw).match(/^(\d{2})\.(\d{2})\.(\d{2})/);
+    return m ? m[1] + m[2] + m[3] + '-' : '';
+  }
+  function parseCertSummary(items, pageH) {
+    var lines = pdfItemsToLines(items, pageH);
+    var has = false;
+    lines.forEach(function (l) { l.segs.forEach(function (s) { if (/성명\(한글\)|인적사항|생년월일/.test(s.t)) has = true; }); });
+    if (!has) return null;
+    var out = { name: '', nameHanja: '', birthRaw: '', address: '', gradeMajor: '', gradeSpec: '', licenses: [], educations: [], employments: [] };
+    lines.forEach(function (l) {
+      var ss = l.segs;
+      for (var i = 0; i < ss.length; i++) {
+        var s = ss[i];
+        if (/성명\(한글\)/.test(s.t)) {
+          var rest = trim(s.t.replace(/^.*성명\(한글\)\s*/, ''));
+          if (rest) out.name = rest;
+          else if (ss[i + 1] && ss[i + 1].x >= s.x + 20) out.name = trim(ss[i + 1].t);
+        }
+        if (/^\(한자\)/.test(s.t)) {
+          var hj = trim(s.t.replace(/^\(한자\)\s*/, ''));
+          if (hj) out.nameHanja = hj;
+          else if (ss[i + 1] && ss[i + 1].x >= s.x + 15) out.nameHanja = trim(ss[i + 1].t);
+        }
+        if (s.t === '생년월일') {
+          for (var j = i + 1; j < ss.length; j++) { if (ss[j].x > s.x + 40) { out.birthRaw = trim(ss[j].t); break; } }
+        }
+        if (s.t === '주소') {
+          for (var k = i + 1; k < ss.length; k++) { if (ss[k].x > s.x + 20) { out.address = trim(ss[k].t); break; } }
+        }
+      }
+    });
+    // 등급: 설계·시공 등 그룹의 직무분야/전문분야 (첫 직무분야 헤더 아래 줄)
+    for (var li = 0; li < lines.length; li++) {
+      var seg = lines[li].segs;
+      if (seg.some(function (s) { return s.t === '직무분야' && s.x < 150; })) {
+        var y0 = lines[li].y;
+        var vals = [];
+        for (var lj = 0; lj < lines.length; lj++) {
+          if (lines[lj].y >= y0 + 8 && lines[lj].y <= y0 + 22) {
+            lines[lj].segs.forEach(function (s) {
+              if (s.x >= 100 && s.x < 320 && !/\*/.test(s.t)) vals.push(s);
+            });
+          }
+        }
+        vals.sort(function (a, b) { return a.x - b.x; });
+        out.gradeMajor = vals.filter(function (s) { return s.x < 200; }).map(function (s) { return s.t; }).join('');
+        out.gradeSpec = vals.filter(function (s) { return s.x >= 200 && s.x < 320; }).map(function (s) { return s.t; }).join('');
+        break;
+      }
+    }
+    // 국가기술자격: 합격일(날짜)+등록번호 줄
+    lines.forEach(function (l) {
+      var ss = l.segs;
+      var dt = null, rg = null, nm = null;
+      ss.forEach(function (s) {
+        if (/^\d{4}\.\d{2}\.\d{2}$/.test(s.t) && s.x >= 150 && s.x < 240) dt = s.t;
+        if (s.x >= 240 && /^[0-9][0-9A-Za-z\-]+$/.test(s.t)) rg = s.t;
+      });
+      if (dt && rg) {
+        ss.forEach(function (s) { if (s.x < 180 && !nm && !/^종목/.test(s.t)) nm = trim(s.t); });
+        out.licenses.push({ name: nm || '', passDate: dt, regNo: rg });
+      }
+    });
+    // 학력
+    var eduStart = false;
+    for (var ei = 0; ei < lines.length; ei++) {
+      var es = lines[ei].segs;
+      if (es.some(function (s) { return s.t === '졸업일'; })) { eduStart = true; continue; }
+      if (!eduStart) continue;
+      if (es.some(function (s) { return s.t === '학력'; })) break;
+      if (es.length && /^\d{4}\.\d{2}\.\d{2}$/.test(es[0].t)) {
+        var edu = { date: es[0].t, school: '', dept: '', degree: '' };
+        es.forEach(function (s) {
+          if (s.x > 100 && s.x < 300) edu.school = trim(edu.school + ' ' + s.t);
+          else if (s.x >= 300 && s.x < 470) edu.dept = trim(edu.dept + ' ' + s.t);
+          else if (s.x >= 470) edu.degree = trim(edu.degree + ' ' + s.t);
+        });
+        out.educations.push(edu);
+      }
+    }
+    // 근무처 (좌/우 두 칸씩)
+    var empStart = false;
+    for (var mi = 0; mi < lines.length; mi++) {
+      var ms = lines[mi].segs;
+      if (ms.some(function (s) { return s.t === '근무기간'; })) { empStart = true; continue; }
+      if (!empStart || lines[mi].y > 780) continue;
+      var sides = [
+        { start: ms.filter(function (s) { return s.x < 100 && /^\d{4}\.\d{2}\.\d{2}\s*~$/.test(s.t); })[0], clo: 110, chi: 300, elo: 0, ehi: 100 },
+        { start: ms.filter(function (s) { return s.x >= 300 && s.x < 380 && /^\d{4}\.\d{2}\.\d{2}\s*~$/.test(s.t); })[0], clo: 370, chi: 600, elo: 300, ehi: 380 }
+      ];
+      sides.forEach(function (sd) {
+        if (!sd.start) return;
+        var st = trim(sd.start.t.replace('~', ''));
+        var comp = ms.filter(function (s) { return s.x >= sd.clo && s.x < sd.chi && s !== sd.start; }).map(function (s) { return s.t; }).join(' ').trim();
+        var end = '', extra = '';
+        for (var ni = mi + 1; ni < lines.length; ni++) {
+          if (lines[ni].y < lines[mi].y + 6) continue;
+          if (lines[ni].y > lines[mi].y + 13) break;
+          lines[ni].segs.forEach(function (s) {
+            if (s.x >= sd.elo && s.x < sd.ehi) {
+              if (/^\d{4}\.\d{2}\.\d{2}$/.test(s.t)) end = s.t;
+              else if (/근/.test(s.t) && /중/.test(s.t)) end = '현재';
+            }
+            if (s.x >= sd.clo && s.x < sd.chi && /^現/.test(s.t)) extra = ' ' + s.t;
+          });
+        }
+        out.employments.push({ start: st, end: end, company: comp + extra });
+      });
+    }
+    return out;
+  }
+
+  function parseCertProjects(items, pageH) {
+    var lines = pdfItemsToLines(items, pageH);
+    var isTech = false;
+    lines.forEach(function (l) { l.segs.forEach(function (s) { if (/기술경력/.test(s.t)) isTech = true; }); });
+    if (!isTech) return [];
+    var anchors = [];
+    lines.forEach(function (l) {
+      if (l.y <= 150 || l.y >= 700) return;
+      if (l.segs.some(function (s) { return s.t.replace(/\s+/g, '') === '~' && s.x >= 40 && s.x <= 62; })) anchors.push(l.y);
+    });
+    var out = [];
+    anchors.forEach(function (ay) {
+      function col(xlo, xhi, ylo, yhi) { return pickBand(lines, xlo, xhi, ay + ylo, ay + yhi); }
+      var startFull = col(20, 45, -14, -4);
+      var startM = startFull.match(/^\d{4}\.\d{2}\.\d{2}/);
+      if (!startM) return;
+      var start = startM[0];
+      var endFull = col(20, 45, 4, 14);
+      var endM = endFull.match(/^\d{4}\.\d{2}\.\d{2}/);
+      var end = endM ? endM[0] : (/근\s*무\s*중/.test(endFull) ? '현재' : '');
+      var daysFull = col(20, 80, 17, 34);
+      var dm = daysFull.match(/\(\s*\d+\s*일\s*\)/);
+      var name = col(60, 375, -32, -15);
+      if (!name) return;
+      out.push({
+        start: start, end: end, days: dm ? dm[0] : '',
+        name: name, client: col(60, 225, -13, 2), workType: col(225, 378, -13, 2),
+        dutyField: col(378, 446, -32, -15), specialty: col(378, 446, -13, 2),
+        task: col(446, 543, -32, -15), position: col(446, 543, -13, 2)
+      });
+    });
+    return out;
+  }
+
+  // 파싱 결과 → 이력서 필드 매핑 (증명서에 없는 주민등록번호 뒷자리 등은 수동 입력 안내)
+  function mapCertToPerson(parsed, existing) {
+    var s = parsed.summary || {};
+    var projects = (parsed.projects || []).slice();
+    projects.sort(function (a, b) { return str(b.start).localeCompare(str(a.start)); });
+    var total = projects.length;
+    var stored = projects.slice(0, 60);
+    var grade = '';
+    var gm = (s.gradeMajor || '').match(/(특급|고급|중급|초급)$/);
+    var gs = (s.gradeSpec || '').match(/(특급|고급|중급|초급)$/);
+    if (gs) grade = gs[1]; else if (gm) grade = gm[1];
+    var lic = (s.licenses && s.licenses[0]) || null;
+    var eduLines = (s.educations || []).map(function (e) {
+      var deg = str(e.degree).replace(/\[.*?\]/g, '').trim();
+      var txt = trim(e.school) + (trim(e.dept) ? ' ' + trim(e.dept) : '');
+      if (deg) txt += ' (' + deg + ')';
+      return fmtCertDateDot(e.date) + ' | ' + txt;
+    });
+    var careerLines = (s.employments || []).map(function (e) {
+      return fmtCertYearMonth(e.start) + ' ~ ' + (e.end === '현재' ? '현재' : fmtCertYearMonth(e.end)) + ' | ' + trim(e.company);
+    });
+    var rrnPrefix = certRrnPrefix(s.birthRaw);
+    var ex = existing || {};
+    var rrn = '';
+    if (rrnPrefix) {
+      rrn = rrnPrefix;
+      if (ex.rrn && str(ex.rrn).replace(/\s+/g, '').indexOf(rrnPrefix) === 0) rrn = ex.rrn;
+      else rrn = rrnPrefix + '*******';
+    }
+    var fields = {
+      grade: grade,
+      gradeDetail: [s.gradeMajor, s.gradeSpec].filter(function (x) { return x; }).join(' / '),
+      rrn: rrn || ex.rrn || '',
+      address: trim(s.address) || ex.address || '',
+      birth: s.birthRaw ? certBirthText(s.birthRaw) : (ex.birth || ''),
+      license: lic ? trim(lic.name) : (ex.license || ''),
+      licenseDate: lic ? fmtCertDateDot(lic.passDate) : (ex.licenseDate || ''),
+      licenseNo: lic ? trim(lic.regNo) : (ex.licenseNo || ''),
+      education: eduLines.length ? eduLines.join('\n') : (ex.education || ''),
+      career: careerLines.length ? careerLines.join('\n') : (ex.career || ''),
+      projects: stored,
+      projectsTotal: total
+    };
+    var notes = [];
+    if (rrnPrefix) {
+      var tail = str(ex.rrn || '').replace(/\s+/g, '').split('-')[1] || '';
+      if (!/^[1-9]/.test(tail) || /\*/.test(tail)) notes.push('주민등록번호 뒷자리 7자리는 증명서에 없어 직접 입력해야 합니다 (앞자리 ' + rrnPrefix.replace('-', '') + ' 반영).');
+    }
+    if (!lic) notes.push('국가기술자격 정보를 찾지 못했습니다.');
+    if (!eduLines.length) notes.push('학력 정보를 찾지 못했습니다.');
+    if (!careerLines.length) notes.push('근무처(경력) 정보를 찾지 못했습니다.');
+    if (!projects.length) notes.push('기술경력(사업경력)을 찾지 못했습니다.');
+    return { fields: fields, notes: notes, projectsTotal: total, licenses: s.licenses || [], summary: s };
+  }
+
   /* ---------- 상태 유틸 ---------- */
   function emptyState() {
     return {
@@ -1439,7 +2010,15 @@
         st.people[name] = {
           position: str(d.position), grade: str(d.grade), rrn: str(d.rrn), address: str(d.address),
           license: str(d.license), licenseNo: str(d.licenseNo), period: str(d.period), note: str(d.note),
-          birth: str(d.birth), education: str(d.education), career: str(d.career), licenseDate: str(d.licenseDate)
+          birth: str(d.birth), education: str(d.education), career: str(d.career), licenseDate: str(d.licenseDate),
+          gradeDetail: str(d.gradeDetail),
+          projects: Array.isArray(d.projects) ? d.projects.filter(function (x) { return x && typeof x === 'object'; }).map(function (x) {
+            return {
+              start: str(x.start), end: str(x.end), days: str(x.days), name: str(x.name), client: str(x.client),
+              workType: str(x.workType), dutyField: str(x.dutyField), specialty: str(x.specialty), task: str(x.task), position: str(x.position)
+            };
+          }) : [],
+          projectsTotal: Number(d.projectsTotal) || (Array.isArray(d.projects) ? d.projects.length : 0)
         };
       });
     }
@@ -1456,8 +2035,24 @@
     fmtDot: fmtDot,
     fmtDotShort: fmtDotShort,
     fmtKoreanDate: fmtKoreanDate,
+    fmtKoreanYMForm: fmtKoreanYMForm,
+    fmtKoreanYMDate: fmtKoreanYMDate,
+    fmtKoreanYMBody: fmtKoreanYMBody,
+    fmtKoreanDateFull: fmtKoreanDateFull,
     fmtDash: fmtDash,
     fmtIsoMonth: fmtIsoMonth,
+    RESUME_PROJECT_MAX: RESUME_PROJECT_MAX,
+    projPeriodText: projPeriodText,
+    pdfItemsToLines: pdfItemsToLines,
+    parseCertSummary: parseCertSummary,
+    parseCertProjects: parseCertProjects,
+    mapCertToPerson: mapCertToPerson,
+    textUnits: textUnits,
+    wrapCount: wrapCount,
+    estPageH: estPageH,
+    estParaH: estParaH,
+    estTableH: estTableH,
+    PAGE_BODY_H: PAGE_BODY_H,
     amountToKorean: amountToKorean,
     formatComma: formatComma,
     parseAmount: parseAmount,

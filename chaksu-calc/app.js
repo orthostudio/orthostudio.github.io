@@ -372,7 +372,11 @@
           personFieldHtml(p.name, 'licenseDate', '자격 취득일', d.licenseDate, '예: 1994. 11. 15') +
           personAreaHtml(p.name, 'education', '학력 (한 줄에 하나: 날짜 | 학교·학위)', d.education, '예: 1995. 02. 20 | ○○대학교(공학사)') +
           personAreaHtml(p.name, 'career', '경력 (한 줄에 하나: 기간 | 기관)', d.career, '예: 1995. 03 ~ 2000. 02 | ○○엔지니어링(주)') +
-          '</div></div>';
+          '</div>' +
+          (d.projectsTotal || (d.projects && d.projects.length)
+            ? '<p class="ck-hint ck-cert-summary">경력증명서 주요 사업경력 ' + (d.projectsTotal || d.projects.length) + '건 불러옴 — 이력서에 최신 ' + Math.min(d.projectsTotal || d.projects.length, Core.RESUME_PROJECT_MAX || 5) + '건을 표시합니다.' + (d.gradeDetail ? ' · 등급: ' + escHtml(d.gradeDetail) : '') + '</p>'
+            : '') +
+          '</div>';
       }
       html += '</div></details>';
     });
@@ -516,6 +520,127 @@
     setDetailStatus('명단에 없는 ' + added.length + '명을 참여자로 추가하고 상세정보를 채웠습니다: ' + added.join(', '), 'is-ok');
   });
 
+  /* ---------------- STEP 3: 건설기술인 경력증명서 PDF 자동 채우기 (브라우저 로컬 pdf.js) ---------------- */
+  var certBusy = false;
+  function setCertStatus(html, cls) {
+    var el = $('certStatus');
+    if (!el) return;
+    el.hidden = false;
+    el.className = 'ck-pdf-status' + (cls ? ' ' + cls : '');
+    el.innerHTML = html;
+  }
+  function certDelay(ms) { return new Promise(function (res) { setTimeout(res, ms || 0); }); }
+  function handleCertFile(file) {
+    if (!file) return;
+    if (!/\.pdf$/i.test(file.name || '') && file.type !== 'application/pdf') {
+      setCertStatus('<strong>PDF 파일만 불러올 수 있습니다.</strong>', 'is-error'); return;
+    }
+    if (!window.pdfjsLib) {
+      setCertStatus('<strong>PDF 판독 모듈(pdf.js)을 불러오지 못했습니다.</strong> 잠시 후 새로고침해 주세요.', 'is-error'); return;
+    }
+    if (certBusy) return;
+    certBusy = true;
+    setCertStatus('경력증명서 PDF를 브라우저 안에서 읽는 중…');
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = '/chaksu-calc/vendor/pdf.worker.min.js';
+    var reader = new FileReader();
+    reader.onload = function () {
+      var summary = null, projects = [], techPages = 0;
+      var task = window.pdfjsLib.getDocument({ data: new Uint8Array(reader.result) });
+      task.promise.then(function (pdf) {
+        var total = pdf.numPages || 0;
+        var chain = Promise.resolve();
+        for (var p = 1; p <= total; p++) {
+          (function (pn) {
+            chain = chain.then(function () {
+              return pdf.getPage(pn).then(function (page) {
+                var vp = page.getViewport({ scale: 1 });
+                return page.getTextContent().then(function (tc) {
+                  if (!summary && pn <= 6) {
+                    var s = Core.parseCertSummary(tc.items, vp.height);
+                    if (s && (s.name || s.birthRaw)) summary = s;
+                  }
+                  if (pn >= 4) {
+                    var arr = Core.parseCertProjects(tc.items, vp.height);
+                    if (arr.length) { techPages++; projects = projects.concat(arr); }
+                  }
+                  if (pn === 1 || pn % 5 === 0 || pn === total) {
+                    setCertStatus('경력증명서 분석 중… ' + pn + ' / ' + total + '쪽 (기술경력 ' + projects.length + '건)');
+                  }
+                });
+              }).then(function () {
+                if (pn % 4 === 0) return certDelay(0);
+              });
+            });
+          })(p);
+        }
+        return chain;
+      }).then(function () {
+        if (!summary) {
+          setCertStatus('<strong>경력증명서 양식(별지 제18호)으로 인식하지 못했습니다.</strong><br>한국건설기술인협회에서 발급한 <b>건설기술인 경력증명서</b> PDF인지 확인해 주세요. (텍스트가 있는 전자문서여야 합니다)', 'is-error');
+          return;
+        }
+        var target = null;
+        var want = trim(summary.name).replace(/\s+/g, '');
+        (state.rows || []).forEach(function (r) {
+          if (!target && trim(r.name).replace(/\s+/g, '') === want && want) target = trim(r.name).replace(/\s+/g, ' ');
+        });
+        if (!target) {
+          setCertStatus('<strong>증명서의 성명(' + escHtml(summary.name || '확인 불가') + ')과 일치하는 참여자가 명단에 없습니다.</strong><br>2단계 참여자 명단에 같은 이름을 먼저 추가해 주세요. (현재 명단: ' + escHtml((state.rows || []).map(function (r) { return r.name; }).filter(Boolean).join(', ') || '비어 있음') + ')', 'is-error');
+          return;
+        }
+        var existing = state.people[target] || {};
+        var mapped = Core.mapCertToPerson({ summary: summary, projects: projects }, existing);
+        var nmKey = trim(target).replace(/\s+/g, ' ');
+        if (!state.people[nmKey]) state.people[nmKey] = {};
+        Object.keys(mapped.fields).forEach(function (k) { state.people[nmKey][k] = mapped.fields[k]; });
+        renderPeople();
+        refreshDerived();
+        saveStateNow();
+        // 반영된 참여자 카드를 펼쳐 보여 준다.
+        peopleList.querySelectorAll('details.ck-person').forEach(function (d) { if (d.dataset.name === nmKey) d.open = true; });
+        var f = mapped.fields;
+        var lic0 = (mapped.licenses || [])[0];
+        var html = '<strong>✓ ' + escHtml(nmKey) + ' 이력서 정보를 자동으로 채웠습니다' + (techPages ? ' (기술경력 ' + projects.length + '건 중 최신 ' + Math.min(projects.length, Core.RESUME_PROJECT_MAX || 5) + '건을 이력서에 표시)' : '') + '</strong><ul>';
+        if (summary.birthRaw) html += '<li><b>생년월일</b> — ' + escHtml(summary.birthRaw) + ' → ' + escHtml(f.birth) + '</li>';
+        if (summary.address) html += '<li><b>주소</b> — ' + escHtml(summary.address) + '</li>';
+        if (f.gradeDetail) html += '<li><b>등급</b> — ' + escHtml(f.gradeDetail) + ' → ' + escHtml(f.grade ? Core.gradeTitle(f.grade) : '') + '</li>';
+        if (lic0) html += '<li><b>국가기술자격</b> — ' + escHtml(lic0.name) + ' · 합격일 ' + escHtml(Core.fmtKoreanDate(Core.parseDate(lic0.passDate.replace(/\./g, '-')))) + ' · 등록번호 ' + escHtml(lic0.regNo) + '</li>';
+        if (f.education) html += '<li><b>학력</b> — ' + escHtml(f.education.split('\n').join(' / ')) + '</li>';
+        if (f.career) html += '<li><b>근무처</b> — ' + escHtml(f.career.split('\n').length + '곳') + ' (' + escHtml(f.career.split('\n')[0]) + ' …)</li>';
+        html += '</ul>';
+        if (mapped.notes && mapped.notes.length) html += '<p class="ck-pdf-hint"><b>직접 입력이 필요한 항목</b> — ' + escHtml(mapped.notes.join(' ')) + '</p>';
+        html += '<p class="ck-pdf-hint">입력값은 이 PC 브라우저에만 저장됩니다. 반영된 내용은 위 참여자 카드를 펼쳐 확인·수정하세요.</p>';
+        setCertStatus(html, 'is-ok');
+      }).catch(function (err) {
+        console.error(err);
+        setCertStatus('<strong>PDF를 읽지 못했습니다.</strong> 암호가 걸렸거나 텍스트가 없는 스캔 PDF일 수 있습니다.', 'is-error');
+      }).then(function () { certBusy = false; });
+    };
+    reader.onerror = function () { certBusy = false; setCertStatus('<strong>PDF 파일을 읽지 못했습니다.</strong>', 'is-error'); };
+    reader.readAsArrayBuffer(file);
+  }
+  (function bindCert() {
+    var drop = $('certDrop');
+    var fileInput = $('certPdfFile');
+    if (!drop || !fileInput) return;
+    $('certPickBtn').addEventListener('click', function () { fileInput.click(); });
+    fileInput.addEventListener('change', function () {
+      var f = this.files && this.files[0];
+      handleCertFile(f);
+      this.value = '';
+    });
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); drop.classList.add('is-over'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); drop.classList.remove('is-over'); });
+    });
+    drop.addEventListener('drop', function (e) {
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) handleCertFile(f);
+    });
+  })();
+
   /* ---------------- STEP 4: 예정공정표 ---------------- */
   $('ganttInput').addEventListener('input', function () {
     state.gantt = $('ganttInput').value;
@@ -587,13 +712,33 @@
     return g.secs.indexOf(page.sec) >= 0;
   }
 
+  var STYLE_LS = {
+    coverProject: 200, coverTitle: 200, coverDate: 200, tocTitle: 160,
+    tocMain: 250, tocSub: 220, tocField: 200, docTitle: 160, docTitleDotum: 220,
+    securityTitle: 200, divider: 160, resumeTitle: 155, resumeH1: 155, h2: 180,
+    formB: 280, seonimLine: 180, seonimIndent: 180, body280: 280, body: 200,
+    body250: 250, body130: 130, rosterLine: 200, rosterLine130: 130, submitStmt: 250,
+    dateBold: 200, dateRight: 200, certLine: 200, client: 200, resNote: 130
+  };
+  function bdInline(code) {
+    // 'bd[kttk]' L R T B : k=0.4mm(2px) t=0.12mm(1px) x=없음
+    if (!code || code.indexOf('bd[') !== 0 || code.length < 7) return '';
+    var c = code.slice(3, 7);
+    var css = { k: '2px solid #000', t: '1px solid #000', x: '0' };
+    var out = '';
+    ['left', 'right', 'top', 'bottom'].forEach(function (side, i) {
+      var v = css[c.charAt(i)] || '0';
+      out += 'border-' + side + ':' + v + ';';
+    });
+    return out;
+  }
   function cellClasses(cell) {
     var cls = [];
     if (cell.ch) cls.push('ch-' + cell.ch);
     if (cell.hd) cls.push('td-hd');
     if (cell.a === 'l') cls.push('a-l');
     if (cell.a === 'r') cls.push('a-r');
-    if (cell.bf) cls.push('bf-' + cell.bf);
+    if (cell.bf && cell.bf.indexOf('bd[') !== 0) cls.push('bf-' + cell.bf);
     return cls.join(' ');
   }
   function cellParaClass(cell) {
@@ -601,11 +746,19 @@
     if (!p) p = cell.a === 'l' ? 'tl160' : (cell.a === 'r' ? 'tr160' : 'tc160');
     return 'p-' + p;
   }
+  function cellLsPct(cell) {
+    var p = cell.p || (cell.a === 'l' ? 'tl160' : (cell.a === 'r' ? 'tr160' : 'tc160'));
+    if (/100$/.test(p)) return 100;
+    if (/150$/.test(p)) return 150;
+    if (/200$/.test(p)) return 200;
+    return 160;
+  }
   function blankChPt(ch) {
     var m = /^blk(\d+)$/.exec(ch || '');
     return m ? Math.max(1, +m[1]) : 0;
   }
   function tableHtml(tbl) {
+    var k = (tbl.k != null && tbl.k < 0.995) ? tbl.k : 1;
     var cols = (tbl.cols && tbl.cols.length) ? tbl.cols : [1];
     var nCols = cols.length;
     var sum = 0;
@@ -621,8 +774,8 @@
     else if (tbl.pa === 'right160') cls += ' is-right';
     var style = 'width:' + (totalW / 46490 * 100).toFixed(3) + '%;' +
       '--ck-pl:' + (inM[0] / 1200).toFixed(3) + 'em;--ck-pr:' + (inM[1] / 1200).toFixed(3) + 'em;' +
-      '--ck-pt:' + (inM[2] / 1200).toFixed(3) + 'em;--ck-pb:' + (inM[3] / 1200).toFixed(3) + 'em;' +
-      'margin-top:' + (outM[2] / 1200).toFixed(3) + 'em;margin-bottom:' + (outM[3] / 1200).toFixed(3) + 'em;';
+      '--ck-pt:' + (inM[2] * k / 1200).toFixed(3) + 'em;--ck-pb:' + (inM[3] * k / 1200).toFixed(3) + 'em;' +
+      'margin-top:' + (outM[2] * k / 1200).toFixed(3) + 'em;margin-bottom:' + (outM[3] * k / 1200).toFixed(3) + 'em;';
     var html = '<table class="' + cls + '" style="' + style + '"><colgroup>';
     cols.forEach(function (c) {
       html += '<col style="width:' + (Math.max(0, Number(c) || 0) / sum * 100).toFixed(3) + '%">';
@@ -634,12 +787,12 @@
     for (var r = 0; r < rows.length; r++) {
       var cells = rows[r].cells || [];
       var c = 0;
-      var trH = rows[r].h ? rows[r].h / 1200 : 0;
+      var trH = rows[r].h ? rows[r].h * k / 1200 : 0;
       html += '<tr' + (trH ? ' style="height:' + trH.toFixed(2) + 'em"' : '') + '>';
-      for (var k = 0; k < cells.length; k++) {
+      for (var kk = 0; kk < cells.length; kk++) {
         while (c < nCols && occupied[r][c]) c++;
         if (c >= nCols) break;
-        var cell = cells[k] || {};
+        var cell = cells[kk] || {};
         var cs = Math.max(1, Math.min(cell.cs || 1, nCols - c));
         var rs = Math.max(1, Math.min(cell.rs || 1, rows.length - r));
         for (var dr = 0; dr < rs; dr++) {
@@ -659,9 +812,11 @@
         }
         var cstyle = '';
         var bpt = blankChPt(cell.ch);
-        if (bpt) cstyle = ' style="font-size:' + (bpt / 12).toFixed(3) + 'em;line-height:1"';
+        if (bpt) cstyle = 'font-size:' + (bpt / 12).toFixed(3) + 'em;line-height:1;';
+        else cstyle = 'line-height:' + (cellLsPct(cell) / 100 * k).toFixed(3) + ';';
+        if (cell.bf && cell.bf.indexOf('bd[') === 0) cstyle += bdInline(cell.bf);
         html += '<td' + (cs > 1 ? ' colspan="' + cs + '"' : '') + (rs > 1 ? ' rowspan="' + rs + '"' : '') +
-          ' class="' + ccls + '"' + cstyle + '>' + inner + '</td>';
+          ' class="' + ccls + '"' + (cstyle ? ' style="' + cstyle + '"' : '') + '>' + inner + '</td>';
         c += cs;
       }
       html += '</tr>';
@@ -670,13 +825,22 @@
     return html;
   }
   function blockHtml(bl) {
+    var k = (bl.k != null && bl.k < 0.995) ? bl.k : 1;
     if (bl.t === 'p') {
       if (bl.s === 'blank') {
         // 높이는 시트 기본 글자 크기 기준 em — font-size를 바꾸면 em이 두 번 곱해지므로 쓰지 않는다.
-        var em = (bl.size || 12) / 12;
+        var em = (bl.size || 12) / 12 * k;
         return '<p class="ck-p s-blank" style="height:' + em.toFixed(3) + 'em"></p>';
       }
-      return '<p class="ck-p s-' + bl.s + '">' + escHtml(bl.text || '').replace(/\n/g, '<br>') + '</p>';
+      var st = '';
+      if (k < 0.995) st = ' style="line-height:' + ((STYLE_LS[bl.s] || 200) / 100 * k).toFixed(3) + '"';
+      if (bl.runs && bl.runs.length) {
+        var innerR = bl.runs.map(function (r) {
+          return '<span class="ch-' + escHtml(r.ch || 'body') + '">' + escHtml(r.x || '') + '</span>';
+        }).join('');
+        return '<p class="ck-p s-' + bl.s + '"' + st + '>' + innerR + '</p>';
+      }
+      return '<p class="ck-p s-' + bl.s + '"' + st + '>' + escHtml(bl.text || '').replace(/\n/g, '<br>') + '</p>';
     }
     if (bl.t === 'table') return tableHtml(bl);
     return '';

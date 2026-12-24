@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://orthostudio.github.io/chaksu-calc/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%2327594c'/%3E%3Cpath d='M7 24c4-5 8-5 13 0s9 5 13 0M7 17c4-5 8-5 13 0s9 5 13 0' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/content.css">
-<link rel="stylesheet" href="/chaksu-calc/style.css">
+<link rel="stylesheet" href="/chaksu-calc/style.css?v=20261224a">
 <meta name="google-adsense-account" content="ca-pub-2181192700868068">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2181192700868068" crossorigin="anonymous"></script>
 </head>
@@ -208,6 +208,16 @@
             <pre id="detailTemplateText" class="ck-template-pre" tabindex="0"></pre>
           </div>
         </div>
+        <div class="ck-cert-box" id="certDrop">
+          <div class="ck-pdf-head"><span aria-hidden="true">📄</span><strong>건설기술인 경력증명서 PDF 자동 채우기</strong></div>
+          <p>한국건설기술인협회 <b>건설기술인 경력증명서</b>(별지 제18호) PDF를 선택하면 <b>성명·생년월일·주소·등급(직무/전문분야)·국가기술자격·학력·근무처·기술경력(주요 사업경력)</b>을 읽어 해당 참여자의 이력서 칸을 자동으로 채웁니다. <b>PDF는 브라우저 안에서만 처리하며 서버로 보내지 않습니다.</b></p>
+          <div class="ck-pdf-actions">
+            <button type="button" class="ck-btn" id="certPickBtn">경력증명서 PDF 선택</button>
+            <input type="file" id="certPdfFile" accept="application/pdf,.pdf" hidden>
+            <span class="ck-hint">참여자 명단의 성명과 증명서의 성명(한글)이 같아야 반영됩니다.</span>
+          </div>
+          <div id="certStatus" class="ck-pdf-status" hidden></div>
+        </div>
         <p class="ck-hint">참여자 표의 이름별로 입력칸이 만들어집니다. 입력한 내용은 다음 과업 때도 이 브라우저에 남아 있습니다. (<b>*</b>는 사업책임·분책 필수 항목)</p>
         <div id="peopleList" class="ck-people"></div>
       </section>
@@ -266,9 +276,9 @@
   <p>본 사이트는 정부·나라장터·한글(Hancom)의 공식 서비스가 아닌 비공식 독립 도구입니다. 문의: <a href="mailto:penncom3@naver.com">penncom3@naver.com</a></p>
 </footer>
 
-<script src="/chaksu-calc/core.js"></script>
+<script src="/chaksu-calc/core.js?v=20261224a"></script>
 <script src="/chaksu-calc/vendor/pdf.min.js"></script>
-<script src="/chaksu-calc/hwpx.js"></script>
-<script src="/chaksu-calc/app.js"></script>
+<script src="/chaksu-calc/hwpx.js?v=20261224a"></script>
+<script src="/chaksu-calc/app.js?v=20261224a"></script>
 </body>
 </html>
