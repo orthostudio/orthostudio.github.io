@@ -218,9 +218,12 @@
 
   /* ---------- 직원 상세정보 헤더 인식 (2단계·3단계 공용) ---------- */
   var DETAIL_KEY_ORDER = ['name', 'position', 'grade', 'rrn', 'address', 'license', 'licenseNo', 'period', 'note', 'birth', 'licenseDate', 'education', 'career'];
-  // 헤더가 없을 때의 표준 열 순서: 4열 표는 성명 | 직위 | 주민등록번호 | 참여기간
+  // 헤더가 없을 때의 표준 열 순서
+  // - 4열 표: 성명 | 직위 | 주민등록번호 | 참여기간
   var DETAIL_STANDARD_ORDER = ['name', 'position', 'rrn', 'period'];
-  // 예전부터 쓰던 넓은 표(5열 이상, 헤더 없음)는 기존 순서를 그대로 유지한다.
+  // - 7열 표(샘플 xlsx 형식): 성명 | 직위 | 주민등록번호 | 참여기간 | 건설기술인 등급 | 자격증 | 등록번호
+  var DETAIL_STANDARD_ORDER_7 = ['name', 'position', 'rrn', 'period', 'grade', 'license', 'licenseNo'];
+  // 예전부터 쓰던 넓은 표(4·7열 외, 헤더 없음)는 기존 순서를 그대로 유지한다.
   var DETAIL_STANDARD_ORDER_WIDE = ['name', 'position', 'grade', 'rrn', 'address', 'license', 'licenseNo', 'period', 'note', 'birth', 'licenseDate', 'education', 'career'];
 
   function detailHeaderKey(raw) {
@@ -228,12 +231,12 @@
     if (!s) return '';
     if (/^(성명|이름|참여자명|참여기술자|기술자명|참여자성명|기술인성명|성명이름|이름성명)$/.test(s)) return 'name';
     if (/^(직위|직급|현직위|현직급|직책|직위직급)$/.test(s)) return 'position';
-    if (/^(기술등급|등급|기술인등급|참여기술등급)$/.test(s)) return 'grade';
+    if (/^(기술등급|등급|기술인등급|참여기술등급|건설기술인등급|건설기술자등급|기술자등급|참여기술인등급)$/.test(s)) return 'grade';
     if (/^(주민등록번호|주민번호|주민등록번호전체|주민번호전체)$/.test(s)) return 'rrn';
     if (/^(현주소|주소|자택주소|거주지|거소|자택)$/.test(s)) return 'address';
     if (/^(자격증및등록번호|자격증및면허번호|자격증등록번호|자격증및자격번호|기술면허종별및번호|기술면허종별등록번호|면허종별및번호)$/.test(s)) return 'licenseCombined';
     if (/^(등록번호|자격번호|면허번호|기술면허번호|자격등록번호|자격증번호|기술면허등록번호)$/.test(s)) return 'licenseNo';
-    if (/^(자격증|기술면허|면허종별|기술면허종별|자격종목|자격증종목|종목|자격명|기술자격|자격증및종목|면허종류)$/.test(s)) return 'license';
+    if (/^(자격증|자격증명|자격증종류|기술면허|면허종별|기술면허종별|자격종목|자격증종목|종목|자격명|기술자격|자격증및종목|면허종류)$/.test(s)) return 'license';
     if (/^(참여기간|수행기간|참여기간착수준공|참여기간착수일준공일|과업기간)$/.test(s)) return 'period';
     if (/^(비고|기타|특이사항|비고란)$/.test(s)) return 'note';
     if (/^(생년월일|생일)$/.test(s)) return 'birth';
@@ -274,7 +277,7 @@
   function detailFromRowCells(getVal) {
     var rec = {
       name: trim(getVal('name')), position: trim(getVal('position')), grade: normalizeGrade(getVal('grade')),
-      rrn: trim(getVal('rrn')), address: trim(getVal('address')), license: trim(getVal('license')),
+      rrn: trim(getVal('rrn')), address: trim(getVal('address')), license: trim(getVal('license') || getVal('licenseName')),
       licenseNo: trim(getVal('licenseNo')), period: trim(getVal('period')), note: trim(getVal('note')),
       birth: trim(getVal('birth')), licenseDate: trim(getVal('licenseDate')),
       education: trim(getVal('education')), career: trim(getVal('career')),
@@ -382,7 +385,7 @@
       colMap = {};
       var width = 0;
       grid.forEach(function (row) { if (row && row.length > width) width = row.length; });
-      var order = width <= 4 ? DETAIL_STANDARD_ORDER : DETAIL_STANDARD_ORDER_WIDE;
+      var order = width <= 4 ? DETAIL_STANDARD_ORDER : (width === 7 ? DETAIL_STANDARD_ORDER_7 : DETAIL_STANDARD_ORDER_WIDE);
       order.forEach(function (k, idx) { colMap[k] = idx; });
     }
     var start = hasHeader ? headerIdx + 1 : 0;
@@ -2260,6 +2263,7 @@
     applyDetailRecords: applyDetailRecords,
     addUnmatchedRecords: addUnmatchedRecords,
     DETAIL_STANDARD_ORDER: DETAIL_STANDARD_ORDER,
+    DETAIL_STANDARD_ORDER_7: DETAIL_STANDARD_ORDER_7,
     DETAIL_STANDARD_ORDER_WIDE: DETAIL_STANDARD_ORDER_WIDE,
     maskSecurityRrn: maskRrn,
     maskRrn: maskRrn,

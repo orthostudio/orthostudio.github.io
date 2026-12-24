@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://orthostudio.github.io/chaksu-calc/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%2327594c'/%3E%3Cpath d='M7 24c4-5 8-5 13 0s9 5 13 0M7 17c4-5 8-5 13 0s9 5 13 0' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/content.css">
-<link rel="stylesheet" href="/chaksu-calc/style.css?v=20261224c">
+<link rel="stylesheet" href="/chaksu-calc/style.css?v=20261224d">
 <meta name="google-adsense-account" content="ca-pub-2181192700868068">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2181192700868068" crossorigin="anonymous"></script>
 </head>
@@ -199,7 +199,7 @@
         </div>
         <div class="ck-detail-paste" aria-labelledby="detailPasteLabel">
           <label class="ck-label" id="detailPasteLabel" for="detailPasteArea">직원 상세정보 표 붙여넣기 (한글·엑셀)</label>
-          <textarea id="detailPasteArea" class="ck-paste-area" rows="3" placeholder="한글(HWP)이나 엑셀에서 직원 상세정보 표를 복사한 뒤 여기서 Ctrl+V 하세요.&#10;예) 성명 | 직위 | 주민등록번호 | 참여기간&#10;헤더가 없으면 성명·직위·주민등록번호·참여기간 4열 순서로 인식합니다. (기술등급·현 주소·자격증·등록번호·비고 등은 헤더가 있을 때 자동 인식)"></textarea>
+          <textarea id="detailPasteArea" class="ck-paste-area" rows="3" placeholder="한글(HWP)이나 엑셀에서 직원 상세정보 표를 복사한 뒤 여기서 Ctrl+V 하세요.&#10;예) 성명 | 직위 | 주민등록번호 | 참여기간 | 건설기술인 등급 | 자격증 | 등록번호&#10;헤더가 없으면 7열(성명·직위·주민등록번호·참여기간·건설기술인 등급·자격증·등록번호) 또는 4열(성명·직위·주민등록번호·참여기간) 순서로 인식합니다. (현 주소·비고 등은 헤더가 있을 때 자동 인식)"></textarea>
           <div class="ck-paste-foot">
             <button type="button" class="ck-btn primary" id="btnApplyDetails">상세정보 일괄 반영</button>
             <button type="button" class="ck-btn" id="btnDetailXlsx">📥 직원 상세정보 샘플 xlsx 다운로드</button>
@@ -208,8 +208,8 @@
             <span id="detailParseStatus" class="ck-parse-status" aria-live="polite"></span>
           </div>
           <div id="detailTemplateBox" class="ck-detail-template" hidden>
-            <p class="ck-hint"><b>표준 열 순서(헤더가 없을 때)</b>: 성명 · 직위 · 주민등록번호 · 참여기간 (4열). 5열 이상 넓은 표는 예전 순서(성명 · 직위 · 기술등급 · 주민등록번호 · 현 주소 · 자격증 · 등록번호 · 참여기간 · 비고 …)로 인식합니다.</p>
-            <p class="ck-hint"><b>헤더가 있으면</b> 열 이름을 자동으로 알아봅니다 — 예: <code>성명/이름</code>, <code>직위/직급</code>, <code>주민등록번호/주민번호</code>, <code>참여기간</code>, <code>기술등급/등급</code>, <code>현 주소/주소</code>, <code>자격증/기술면허/면허종별</code>, <code>등록번호/자격번호/면허번호</code>, <code>자격증 및 등록번호</code>, <code>비고</code>, <code>생년월일</code>, <code>책임분야/분야</code></p>
+            <p class="ck-hint"><b>표준 열 순서(헤더가 없을 때)</b>: 성명 · 직위 · 주민등록번호 · 참여기간 · 건설기술인 등급 · 자격증 · 등록번호 (7열). 4열 표는 성명 · 직위 · 주민등록번호 · 참여기간으로 인식하며, 4·7열 외의 넓은 표는 예전 순서(성명 · 직위 · 기술등급 · 주민등록번호 · 현 주소 · 자격증 · 등록번호 · 참여기간 · 비고 …)로 인식합니다.</p>
+            <p class="ck-hint"><b>헤더가 있으면</b> 열 이름을 자동으로 알아봅니다 — 예: <code>성명/이름</code>, <code>직위/직급</code>, <code>주민등록번호/주민번호</code>, <code>참여기간</code>, <code>건설기술인 등급/기술등급/등급</code>, <code>현 주소/주소</code>, <code>자격증/기술면허/면허종별</code>, <code>등록번호/자격번호/면허번호</code>, <code>자격증 및 등록번호</code>, <code>비고</code>, <code>생년월일</code>, <code>책임분야/분야</code></p>
             <p class="ck-hint"><b>자격증 및 등록번호</b> 한 칸에 <code>토목기사 00000000000A</code>처럼 함께 적혀 있으면 종목과 번호(줄바꿈으로 나뉜 경우 포함)를 자동으로 분리합니다. 이름은 공백을 빼고 2단계 참여자 명단과 맞춰 봅니다.</p>
             <pre id="detailTemplateText" class="ck-template-pre" tabindex="0"></pre>
           </div>
@@ -282,10 +282,10 @@
   <p>본 사이트는 정부·나라장터·한글(Hancom)의 공식 서비스가 아닌 비공식 독립 도구입니다. 문의: <a href="mailto:penncom3@naver.com">penncom3@naver.com</a></p>
 </footer>
 
-<script src="/chaksu-calc/core.js?v=20261224c"></script>
+<script src="/chaksu-calc/core.js?v=20261224d"></script>
 <script src="/chaksu-calc/vendor/pdf.min.js"></script>
-<script src="/chaksu-calc/hwpx.js?v=20261224c"></script>
-<script src="/chaksu-calc/xlsx.js?v=20261224c"></script>
-<script src="/chaksu-calc/app.js?v=20261224c"></script>
+<script src="/chaksu-calc/hwpx.js?v=20261224d"></script>
+<script src="/chaksu-calc/xlsx.js?v=20261224d"></script>
+<script src="/chaksu-calc/app.js?v=20261224d"></script>
 </body>
 </html>
