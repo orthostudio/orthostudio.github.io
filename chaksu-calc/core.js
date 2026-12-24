@@ -402,8 +402,12 @@
 
   function normPersonName(s) { return trim(s).replace(/\s+/g, ''); }
   var DETAIL_APPLY_KEYS = ['position', 'grade', 'rrn', 'address', 'license', 'licenseNo', 'period', 'note', 'birth', 'licenseDate', 'education', 'career'];
+  // 경력증명서 PDF에서 반영한 값을 기억해 두는 필드 — 값이 있으면 상세정보 표보다 경력증명서를 우선한다.
+  var CERT_SOURCE_KEY = { license: 'certLicense', licenseNo: 'certLicenseNo' };
 
   // 상세정보 레코드를 2단계 명단(성명 기준, 공백 무시)과 매칭해 state.people에 채운다.
+  // 자격증 종목·등록번호는 경력증명서 기준 값(certLicense/certLicenseNo)이 있으면 그 값을 유지하고,
+  // 상세정보 표에 다른 값이 들어 있으면 무시한 채 건수만 돌려준다(certIgnored).
   function applyDetailRecords(state, records) {
     var byNorm = {};
     (state.rows || []).forEach(function (row) {
@@ -411,6 +415,7 @@
       if (k && !byNorm[k]) byNorm[k] = row;
     });
     var matchedMap = {}, matched = [], unmatchedRecs = [], unmatchedMap = {}, updatedFields = 0;
+    var certIgnored = 0, certIgnoredItems = [];
     (records || []).forEach(function (rec) {
       var k = normPersonName(rec.name);
       if (!k) return;
@@ -430,13 +435,29 @@
       var cnt = 0;
       DETAIL_APPLY_KEYS.forEach(function (f) {
         var v = rec[f] != null ? trim(rec[f]) : '';
+        var certKey = CERT_SOURCE_KEY[f];
+        if (certKey) {
+          var certVal = trim(d[certKey]);
+          if (certVal) {
+            // 경력증명서 기준 값이 있으면 그 값을 유지한다. 상세정보에 다른 값이 있으면 무시하고 센다.
+            if (trim(d[f]) !== certVal) d[f] = certVal;
+            if (v && v !== certVal) {
+              certIgnored++;
+              certIgnoredItems.push({ name: key, field: f, detail: v, cert: certVal });
+            } else if (v) {
+              cnt++;
+            }
+            return;
+          }
+        }
         if (v) { d[f] = v; cnt++; }
       });
       updatedFields += cnt;
       if (!matchedMap[key]) { matchedMap[key] = true; matched.push({ name: key, fields: cnt }); }
       else { matched.forEach(function (mm) { if (mm.name === key) mm.fields += cnt; }); }
     });
-    return { matched: matched, matchedMap: matchedMap, unmatched: unmatchedRecs, updatedFields: updatedFields };
+    return { matched: matched, matchedMap: matchedMap, unmatched: unmatchedRecs, updatedFields: updatedFields,
+      certIgnored: certIgnored, certIgnoredItems: certIgnoredItems };
   }
 
   // 명단에 없는 직원을 참여자(기본: 분참)로 추가하고 상세정보를 채운다.
@@ -2088,9 +2109,10 @@
       rrn: rrn || ex.rrn || '',
       address: trim(s.address) || ex.address || '',
       birth: s.birthRaw ? certBirthText(s.birthRaw) : (ex.birth || ''),
-      license: lic ? trim(lic.name) : (ex.license || ''),
-      licenseDate: lic ? fmtCertDateDot(lic.passDate) : (ex.licenseDate || ''),
-      licenseNo: lic ? trim(lic.regNo) : (ex.licenseNo || ''),
+      // 증명서에 일부 값만 있는 경우(종목만 있고 등록번호가 비는 등) 없는 필드는 기존 값을 지우지 않는다.
+      license: lic && trim(lic.name) ? trim(lic.name) : (ex.license || ''),
+      licenseDate: lic && trim(lic.passDate) ? fmtCertDateDot(lic.passDate) : (ex.licenseDate || ''),
+      licenseNo: lic && trim(lic.regNo) ? trim(lic.regNo) : (ex.licenseNo || ''),
       education: eduLines.length ? eduLines.join('\n') : (ex.education || ''),
       career: careerLines.length ? careerLines.join('\n') : (ex.career || ''),
       projects: stored,
@@ -2206,6 +2228,7 @@
           position: str(d.position), grade: str(d.grade), rrn: str(d.rrn), address: str(d.address),
           license: str(d.license), licenseNo: str(d.licenseNo), period: str(d.period), note: str(d.note),
           birth: str(d.birth), education: str(d.education), career: str(d.career), licenseDate: str(d.licenseDate),
+          certLicense: str(d.certLicense), certLicenseNo: str(d.certLicenseNo),
           gradeDetail: str(d.gradeDetail),
           projects: Array.isArray(d.projects) ? d.projects.filter(function (x) { return x && typeof x === 'object'; }).map(function (x) {
             return {

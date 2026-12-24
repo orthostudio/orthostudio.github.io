@@ -98,6 +98,7 @@
 .ck-pdf-status ul { margin: 6px 0 0; padding-left: 18px; }
 .ck-pdf-status li { margin: 1px 0; }
 .ck-pdf-status .ck-pdf-hint { margin: 6px 0 0; font-size: 11.5px; opacity: .86; }
+.ck-pdf-status .ck-pdf-change { display: inline-block; margin-top: 2px; font-size: 11.5px; font-weight: 600; }
 
 .ck-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
 .ck-field { min-width: 0; }
@@ -153,6 +154,7 @@
 .ck-person-grid .ck-full { grid-column: 1 / -1; }
 .ck-person-grid label { display: block; font-size: 11px; font-weight: 700; color: var(--ink-2); margin-bottom: 3px; line-height: 1.4; }
 .ck-person-grid label .req { color: var(--ck-bad); }
+.ck-cert-flag { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; font-size: 9.5px; font-weight: 700; line-height: 1.5; letter-spacing: 0; color: var(--ck-info); background: var(--ck-info-bg); border: 1px solid var(--ck-info-bd); vertical-align: middle; }
 .ck-person-grid input, .ck-person-grid select, .ck-person-grid textarea { width: 100%; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; line-height: 1.45; }
 .ck-person-grid textarea { min-height: 62px; resize: vertical; font-weight: 500; }
 .ck-person-sub { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 9px; background: var(--surface); }

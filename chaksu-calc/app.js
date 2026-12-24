@@ -177,6 +177,7 @@
     if (detailRecs.length) {
       var dres = Core.applyDetailRecords(state, detailRecs);
       if (dres.matched.length) detailMsg = ' · 표의 상세 열 ' + dres.matched.length + '명 반영(' + dres.updatedFields + '개 항목)';
+      if (dres.certIgnored) detailMsg += ' · 경력증명서 기준 유지(상세정보 값 무시: ' + dres.certIgnored + '건)';
     }
     state.rows = rows.map(function (r) { return { field: r.field, name: r.name, role: r.role }; });
     renderRows();
@@ -317,7 +318,7 @@
 
   /* ---------------- STEP 3: 직원 상세정보 ---------------- */
   var peopleList = $('peopleList');
-  var PERSON_KEYS = ['position', 'grade', 'rrn', 'address', 'license', 'licenseNo', 'period', 'note', 'birth', 'education', 'career', 'licenseDate'];
+  var PERSON_KEYS = ['position', 'grade', 'rrn', 'address', 'license', 'licenseNo', 'period', 'note', 'birth', 'education', 'career', 'licenseDate', 'certLicense', 'certLicenseNo'];
 
   function ensurePerson(name) {
     if (!state.people[name]) {
@@ -357,8 +358,9 @@
   function personFieldHtml(name, key, label, value, placeholder, opts) {
     opts = opts || {};
     var req = opts.req ? ' <span class="req">*</span>' : '';
+    var badge = opts.badge ? ' <span class="ck-cert-flag" title="경력증명서 PDF에서 불러온 값이라 상세정보 표로는 바뀌지 않습니다">' + escHtml(opts.badge) + '</span>' : '';
     return '<div class="ck-field' + (opts.full ? ' ck-full' : '') + '">' +
-      '<label>' + label + req + '</label>' +
+      '<label>' + label + req + badge + '</label>' +
       '<input type="text" data-pdata="' + escHtml(name) + '" data-pkey="' + key + '" value="' + escHtml(value || '') + '" placeholder="' + escHtml(placeholder || '') + '" autocomplete="off">' +
       '</div>';
   }
@@ -407,8 +409,8 @@
         gradeSelectHtml(p.name, d.grade) +
         personFieldHtml(p.name, 'rrn', '주민등록번호', d.rrn, '예: 000101-1****** (전체 번호를 넣어도 문서에는 000101-1****** 형식으로 가림)', { req: required }) +
         personFieldHtml(p.name, 'address', '현 주소', d.address, '예: ○○시 ○○구 ○○로 00', { req: required, full: true }) +
-        personFieldHtml(p.name, 'license', '자격증 종목 (기술면허종별)', d.license, '예: 토목기사', { req: required }) +
-        personFieldHtml(p.name, 'licenseNo', '자격증 등록번호 (기술면허번호)', d.licenseNo, '예: 00000000000A', { req: required }) +
+        personFieldHtml(p.name, 'license', '자격증 종목 (기술면허종별)', d.license, '예: 토목기사', { req: required, badge: trim(d.certLicense) ? '경력증명서 기준' : '' }) +
+        personFieldHtml(p.name, 'licenseNo', '자격증 등록번호 (기술면허번호)', d.licenseNo, '예: 00000000000A', { req: required, badge: trim(d.certLicenseNo) ? '경력증명서 기준' : '' }) +
         personFieldHtml(p.name, 'period', '참여기간', d.period, '비우면 착수일 ~ 준공일 자동 적용', { full: true }) +
         personFieldHtml(p.name, 'note', '비고', d.note, '명단·보안각서 비고 열', { full: true });
       if (p.role === 'lead') {
@@ -426,11 +428,24 @@
     peopleList.innerHTML = html;
   }
 
+  // 자격증·등록번호를 카드에서 직접 고치면 그 값은 수동 보정으로 보고 '경력증명서 기준' 보호를 푼다.
+  function releaseCertFlagOnManualEdit(t, d) {
+    var k = t.dataset.pkey;
+    var certKey = k === 'license' ? 'certLicense' : (k === 'licenseNo' ? 'certLicenseNo' : '');
+    if (!certKey || !trim(d[certKey])) return;
+    if (trim(t.value) === trim(d[certKey])) return;
+    d[certKey] = '';
+    var field = t.closest ? t.closest('.ck-field') : null;
+    var flag = field && field.querySelector('.ck-cert-flag');
+    if (flag) flag.remove();
+  }
+
   peopleList.addEventListener('input', function (e) {
     var t = e.target;
     if (!t || !t.dataset || !t.dataset.pdata || !t.dataset.pkey) return;
     var d = ensurePerson(t.dataset.pdata);
     d[t.dataset.pkey] = t.value;
+    releaseCertFlagOnManualEdit(t, d);
     refreshDerived();
   });
   peopleList.addEventListener('change', function (e) {
@@ -438,6 +453,7 @@
     if (!t || !t.dataset || !t.dataset.pdata || !t.dataset.pkey) return;
     var d = ensurePerson(t.dataset.pdata);
     d[t.dataset.pkey] = t.value;
+    releaseCertFlagOnManualEdit(t, d);
     refreshDerived();
   });
 
@@ -516,6 +532,9 @@
     }
     if (res.unmatched.length) {
       msg += ' · 명단에 없는 이름 ' + res.unmatched.length + '명 (' + res.unmatched.map(function (x) { return x.name; }).join(', ') + ')';
+    }
+    if (res.certIgnored) {
+      msg += ' · 경력증명서 기준 유지(상세정보 값 무시: ' + res.certIgnored + '건)';
     }
     setDetailStatus(msg, res.matched.length ? (res.unmatched.length ? 'is-warn' : 'is-ok') : 'is-error');
     var addBtn = $('btnAddUnmatched');
@@ -649,6 +668,26 @@
     var mapped = Core.mapCertToPerson({ summary: summary, projects: projects }, existing);
     var nmKey = trim(target).replace(/\s+/g, ' ');
     if (!state.people[nmKey]) state.people[nmKey] = {};
+    var d = state.people[nmKey];
+    // 경력증명서에 값이 있는 자격증 종목·등록번호만 '경력증명서 기준'으로 기록한다(부분 값 허용).
+    var lic = (summary.licenses && summary.licenses[0]) || null;
+    var certLic = lic ? trim(lic.name) : '';
+    var certLicNo = lic ? trim(lic.regNo) : '';
+    var changes = [];
+    if (certLic) {
+      var beforeLic = trim(d.license);
+      var wasCertLic = !!trim(d.certLicense);
+      if (beforeLic && beforeLic !== certLic) changes.push({ label: '자격증 종목', before: beforeLic, after: certLic, fromCert: wasCertLic });
+      d.certLicense = certLic;
+      mapped.fields.license = certLic;
+    }
+    if (certLicNo) {
+      var beforeNo = trim(d.licenseNo);
+      var wasCertNo = !!trim(d.certLicenseNo);
+      if (beforeNo && beforeNo !== certLicNo) changes.push({ label: '등록번호', before: beforeNo, after: certLicNo, fromCert: wasCertNo });
+      d.certLicenseNo = certLicNo;
+      mapped.fields.licenseNo = certLicNo;
+    }
     Object.keys(mapped.fields).forEach(function (k) { state.people[nmKey][k] = mapped.fields[k]; });
     renderPeople();
     refreshDerived();
@@ -656,7 +695,8 @@
     peopleList.querySelectorAll('details.ck-person').forEach(function (d) { if (d.dataset.name === nmKey) d.open = true; });
     return {
       status: 'applied', name: nmKey, fields: mapped.fields || {}, licenses: mapped.licenses || [],
-      notes: mapped.notes || [], summary: summary, projects: projects.length, techPages: techPages
+      notes: mapped.notes || [], summary: summary, projects: projects.length, techPages: techPages,
+      changes: changes
     };
   }
 
@@ -693,7 +733,13 @@
     var html = head + '<ul>';
     applied.forEach(function (r) {
       var ap = r.apply;
-      html += '<li><b>' + escHtml(ap.name) + '</b> — ' + escHtml(r.file) + ' · 반영: ' + escHtml(certAppliedBits(ap).join(', ') || '항목 없음') + '</li>';
+      var line = '<li><b>' + escHtml(ap.name) + '</b> — ' + escHtml(r.file) + ' · 반영: ' + escHtml(certAppliedBits(ap).join(', ') || '항목 없음');
+      if (ap.changes && ap.changes.length) {
+        var allFromCert = ap.changes.every(function (c) { return c.fromCert; });
+        var chTxt = ap.changes.map(function (c) { return c.label + ' ' + c.before + ' → ' + c.after; }).join(', ');
+        line += '<br><span class="ck-pdf-change">' + (allFromCert ? '새 경력증명서 기준으로 갱신' : '상세정보와 달라 경력증명서 기준으로 변경') + ' — ' + escHtml(chTxt) + '</span>';
+      }
+      html += line + '</li>';
     });
     unmatched.forEach(function (r) {
       html += '<li><b>' + escHtml(r.file) + '</b> — 증명서 성명(' + escHtml(r.summary.name || '확인 불가') + ')과 일치하는 참여자가 명단에 없습니다.</li>';
