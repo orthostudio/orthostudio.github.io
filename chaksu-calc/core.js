@@ -780,22 +780,23 @@
     });
     return h;
   }
-  function fitKFor(pg) {
+  function fitKFor(pg, margin) {
+    margin = margin == null ? 1000 : margin;
     var e1 = estPageH(pg, 1);
-    if (e1 <= PAGE_BODY_H - 700) return 1;
-    var k = Math.max(0.45, Math.min(0.99, (PAGE_BODY_H - 1100) / e1));
-    for (var it = 0; it < 14; it++) {
+    if (e1 <= PAGE_BODY_H - (margin - 300)) return 1;
+    var k = Math.max(0.45, Math.min(0.99, (PAGE_BODY_H - margin - 100) / e1));
+    for (var it = 0; it < 16; it++) {
       var e2 = estPageH(pg, k);
-      if (e2 <= PAGE_BODY_H - 1000) break;
-      k = Math.max(0.38, k * (PAGE_BODY_H - 1050) / e2 * 0.997);
+      if (e2 <= PAGE_BODY_H - margin) break;
+      k = Math.max(0.38, k * (PAGE_BODY_H - margin - 50) / e2 * 0.997);
     }
     return k;
   }
   function applyAutoFit(pages) {
     pages.forEach(function (pg) {
-      var k = fitKFor(pg);
+      var k = fitKFor(pg, 1000);
       // 줄간격만으로 0.86 미만까지 쥐어짜야 하면(행 높이·글자 높이 바닥에 걸려 실제로는 더 안 줄어듦)
-      // 빈 줄의 높이를 먼저 줄여 여유를 만든 뒤 다시 계산한다.
+      // 빈 줄의 높이를 먼저 줄여 여유를 만든 뒤, 표·문단 최소 높이 여유를 더 두고 다시 계산한다.
       if (k < 0.86) {
         var changed = false;
         (pg.blocks || []).forEach(function (bl) {
@@ -804,7 +805,7 @@
             changed = true;
           }
         });
-        if (changed) k = fitKFor(pg);
+        if (changed) k = fitKFor(pg, 3600);
       }
       k = Math.round(Math.max(0.38, Math.min(1, k)) * 1000) / 1000;
       pg.fitK = k;
