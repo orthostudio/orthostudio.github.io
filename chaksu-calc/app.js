@@ -405,7 +405,7 @@
         '<div class="ck-person-body"><div class="ck-person-grid">' +
         personFieldHtml(p.name, 'position', '직위', d.position, '예: 대리') +
         gradeSelectHtml(p.name, d.grade) +
-        personFieldHtml(p.name, 'rrn', '주민등록번호', d.rrn, '예: 000101-1******', { req: required }) +
+        personFieldHtml(p.name, 'rrn', '주민등록번호', d.rrn, '예: 000101-1****** (전체 번호를 넣어도 문서에는 000101-1****** 형식으로 가림)', { req: required }) +
         personFieldHtml(p.name, 'address', '현 주소', d.address, '예: ○○시 ○○구 ○○로 00', { req: required, full: true }) +
         personFieldHtml(p.name, 'license', '자격증 종목 (기술면허종별)', d.license, '예: 토목기사', { req: required }) +
         personFieldHtml(p.name, 'licenseNo', '자격증 등록번호 (기술면허번호)', d.licenseNo, '예: 00000000000A', { req: required }) +
@@ -894,6 +894,18 @@
     var m = /^blk(\d+)$/.exec(ch || '');
     return m ? Math.max(1, +m[1]) : 0;
   }
+  // 배분 정렬(양쪽 균등 배치) — 한글은 브라우저 text-align: justify가 글자 사이를 늘리지 않으므로
+  // 글자를 한 칸씩 플렉스 항목으로 두고 space-between으로 블록 좌우 끝에 맞춘다.
+  function distHtml(text) {
+    var s = String(text == null ? '' : text).replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (!s) return '&nbsp;';
+    var out = '<span class="ck-dist">';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      out += '<span>' + (ch === ' ' ? '&nbsp;' : escHtml(ch)) + '</span>';
+    }
+    return out + '</span>';
+  }
   function tableHtml(tbl) {
     var k = (tbl.k != null && tbl.k < 0.995) ? tbl.k : 1;
     var cols = (tbl.cols && tbl.cols.length) ? tbl.cols : [1];
@@ -938,8 +950,9 @@
           }
         }
         var text = String(cell.x == null ? '' : cell.x);
+        var isDist = !!cell.dist || (cell.p && cell.p.indexOf('tdist') === 0);
         var inner = text !== ''
-          ? escHtml(text).replace(/\n/g, '<br>')
+          ? (isDist ? distHtml(text) : escHtml(text).replace(/\n/g, '<br>'))
           : '&nbsp;';
         var ccls = cellClasses(cell) + ' ' + cellParaClass(cell);
         if (cell.hd && !cell.bf) {
@@ -951,7 +964,9 @@
         var bpt = blankChPt(cell.ch);
         if (bpt) cstyle = 'font-size:' + (bpt / 12).toFixed(3) + 'em;line-height:1;';
         else cstyle = 'line-height:' + (cellLsPct(cell) / 100 * k).toFixed(3) + ';';
+        if (cell.fs && !bpt) cstyle += 'font-size:' + (Number(cell.fs) / 12).toFixed(3) + 'em;';
         if (cell.bf && cell.bf.indexOf('bd[') === 0) cstyle += bdInline(cell.bf);
+        if (cell.sp && !isDist) cstyle += 'letter-spacing:' + (Number(cell.sp) / 100).toFixed(3) + 'em;';
         html += '<td' + (cs > 1 ? ' colspan="' + cs + '"' : '') + (rs > 1 ? ' rowspan="' + rs + '"' : '') +
           ' class="' + ccls + '"' + (cstyle ? ' style="' + cstyle + '"' : '') + '>' + inner + '</td>';
         c += cs;

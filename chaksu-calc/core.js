@@ -730,8 +730,9 @@
       }
     }
     var cellPt = function (cell) {
+      if (cell && cell.fs) return Number(cell.fs);
       var ch = (cell && cell.ch) || (cell && cell.hd ? 'th11' : 'td10');
-      var map = { td10: 10, rosterTd: 10, th11: 11, orgTh: 11, orgTdB: 10, orgTd: 10, orgTdRoot: 10, schTh: 11, schTd: 10, resTd: 12, resOrg: 10, boxTitle: 11, certCopyTitle: 16, td12: 12, signLabel: 11, signName: 11, logoPh: 10, rosterCo: 12, tocTitle: 20 };
+      var map = { td10: 10, rosterTd: 10, th11: 11, orgTh: 11, orgTdB: 10, orgTd: 10, orgTdRoot: 10, schTh: 11, schTd: 10, resTd: 12, resOrg: 10, boxTitle: 11, certCopyTitle: 16, td12: 12, signLabel: 11, signName: 11, signCo: 11, logoPh: 10, rosterCo: 12, tocTitle: 20 };
       return map[ch] != null ? map[ch] : 10;
     };
     var cellLs = function (cell) {
@@ -747,7 +748,8 @@
     var cellLines = function (p) {
       if (!p.cell || p.cell.x == null || String(p.cell.x) === '') return 0;
       var w = 0; for (var d0 = 0; d0 < p.cs; d0++) w += colW[p.col + d0];
-      return wrapCount(p.cell.x, cellPt(p.cell), Math.max(200, w - (inM[0] + inM[1])));
+      var spF = 1 + ((Number(p.cell.sp) || 0) / 100);
+      return wrapCount(p.cell.x, cellPt(p.cell), Math.max(200, w - (inM[0] + inM[1])) / Math.max(0.4, spF));
     };
     var rowH = rows.map(function (row, i) {
       var base = row.h ? Math.round(row.h * k) : Math.round((tbl.h || 700) * k);
@@ -824,10 +826,12 @@
   //       bf:'none'|'box'|undefined, thBf:'F1'|'EA', inM:[l,r,t,b], outM:[l,r,t,b], pa:문단모양 }
   // 셀: { x:글자, ch:글자모양, p:문단모양, cs:열병합, rs:행병합, a:'l'|'r'|'c', hd:머리셀, bf:테두리이름 }
 
-  /* ---------- 보안각서 주민등록번호 마스킹: XXXXXX-Y****** ---------- */
+  /* ---------- 주민등록번호 마스킹: XXXXXX-Y****** (모든 문서 출력 공통) ---------- */
+  // 입력·저장(step 3, localStorage, 표 붙여넣기)에는 전체 번호를 그대로 둘 수 있지만,
+  // HWPX·미리보기·인쇄 PDF의 모든 페이지(선임계·이력서·보안각서·과업참여기술자 명단)에는
   // 뒷자리 첫 숫자까지만 남기고 나머지 6자리는 *로 가린다. (예: 700101-1******)
   // 이미 700101-1****** 이면 그대로, 700101-******* 처럼 첫 숫자가 없으면 그대로 둔다.
-  function maskSecurityRrn(v) {
+  function maskRrn(v) {
     var s = trim(v);
     if (!s) return '';
     var m = s.match(/^(\d{6})\s*[-–]\s*(\d)/);
@@ -835,6 +839,120 @@
     var m2 = s.match(/^(\d{6})(\d)/);
     if (m2) return m2[1] + '-' + m2[2] + '******';
     return s;
+  }
+
+  /* ---------- 회사 주소: 우편번호 제거 · 선임계 주소 괄호 제거 · 상호 (주) 표기 ---------- */
+  // 회사정보 블록(우측 하단) 주소에서 앞/뒤의 5~6자리 우편번호를 뗀다.
+  // 괄호 안 동 이름 (○○동) 은 우편번호가 아니므로 그대로 둔다.
+  function stripPostalCode(v) {
+    var s = trim(v).replace(/\s+/g, ' ');
+    if (!s) return '';
+    // (06779) [06779] (우: 06779) (우편번호 06779) — 위치와 무관하게 제거
+    s = s.replace(/[(\[]\s*(?:우\s*:?\s*|우편번호\s*:?\s*)?\d{5,6}\s*[)\]]\s*/g, ' ');
+    // 괄호 없는 우편번호 표기: 우 06779 / 우: 06779 / 우편번호 06779
+    s = s.replace(/(?:^|\s)우\s*:?\s*\d{5,6}(?=\s|$)/g, ' ');
+    s = s.replace(/(?:^|\s)우편번호\s*:?\s*\d{5,6}(?=\s|$)/g, ' ');
+    var toks = s.replace(/\s+/g, ' ').trim().split(' ').filter(function (t) { return t !== ''; });
+    var isPostal = function (t) { return /^\d{5,6}$/.test(t) || /^\d{3}-\d{3}$/.test(t); };
+    while (toks.length && isPostal(toks[0])) toks.shift();
+    while (toks.length && isPostal(toks[toks.length - 1])) toks.pop();
+    return toks.join(' ').replace(/\s*,\s*$/, '').replace(/\s+/g, ' ').trim();
+  }
+
+  // 선임계 주소의 괄호 (...) 안 글자(예: (○○동, ○○아파트))를 지우고 중복 공백·끝 쉼표를 정리한다.
+  function stripParentheses(v) {
+    var s = trim(v).replace(/\s+/g, ' ');
+    if (!s) return '';
+    var prev, guard = 0;
+    do {
+      prev = s;
+      s = s.replace(/[\(（][^\(\)（）]*[\)）]/g, ' ');
+    } while (s !== prev && guard++ < 8);
+    return s.replace(/\s+/g, ' ').replace(/\s+,/g, ',').replace(/,+/g, ',')
+      .replace(/\s+/g, ' ').replace(/[,\s]+$/, '').trim();
+  }
+
+  // 보안각서·과업참여기술자 명단 표 위 상호: 주식회사 OOO / ㈜OOO → (주)OOO
+  function toParenCorpName(v) {
+    var s = trim(v).replace(/\s+/g, ' ');
+    if (!s) return '';
+    if (/^(?:\(주\)|[（(]주[)）]|㈜|주식회사)\s*/.test(s)) {
+      return s.replace(/^(?:\(주\)|[（(]주[)）]|㈜|주식회사)\s*/, '(주)').replace(/^(\(주\))\s+/, '$1');
+    }
+    if (/\s*(?:\(주\)|[（(]주[)）]|㈜)\s*$/.test(s)) {
+      return '(주)' + s.replace(/\s*(?:\(주\)|[（(]주[)）]|㈜)\s*$/, '').trim();
+    }
+    if (/\s*주식회사\s*$/.test(s)) {
+      return '(주)' + s.replace(/\s*주식회사\s*$/, '').trim();
+    }
+    return s;
+  }
+
+  /* ---------- 한 줄 폭 맞춤: 글자 폭 계산과 자간(charSpacing) 단계적 축소 ---------- */
+  // rhwp/한글 기준 글자 폭(em): 한글·전각 1.0, 공백 0.5, 숫자·영문 0.52, 문장부호 0.35
+  // ○(U+25CB) 같은 기호도 전각(1.0em)으로 센다 (0x2E80 미만이라 따로 처리).
+  function widthEm(s) {
+    var u = 0, t = str(s);
+    for (var i = 0; i < t.length; i++) {
+      var ch = t.charAt(i), c = t.charCodeAt(i);
+      if (c > 0x2E80) u += 1.0;
+      else if (c >= 0x2000 && c <= 0x2BFF && ch !== ' ') u += 1.0;
+      else if (ch === ' ') u += 0.5;
+      else if (ch === '(' || ch === ')' || ch === '[' || ch === ']') u += 0.4;
+      else if (ch === '.' || ch === ',' || ch === ':' || ch === ';' || ch === '·' || ch === '-' || ch === '~' || ch === '–') u += 0.35;
+      else u += 0.52;
+    }
+    return u;
+  }
+  // 글자 폭(em) × 글자 크기(pt) × 100 = HWPUNIT. avail(HWPUNIT) 안에 한 줄로 들어오도록
+  // 자간을 0% → -1% → -2% … 순서로 단계적으로 줄인다 (읽을 수 있는 선인 -15%까지).
+  // 그래도 넘치면 자간 -15%를 유지한 채 글자 크기를 1pt씩 줄여 반드시 한 줄에 들어오게 한다.
+  // 돌려주는 값: { sp: 자간(%), pt: 적용 글자 크기(pt) }
+  function fitCharSpacing(text, pt, avail) {
+    var s = str(text);
+    var pt0 = Number(pt) || 12;
+    if (!s) return 0;
+    var em = widthEm(s), target = avail * 0.985, unit = pt0 * 100;
+    for (var sp = 0; sp >= -15; sp -= 1) {
+      if (em * (1 + sp / 100) * unit <= target) return sp;
+    }
+    return -15;
+  }
+  function fitOneLine(text, pt, avail) {
+    var s = str(text);
+    var pt0 = Number(pt) || 12;
+    if (!s) return { sp: 0, pt: pt0 };
+    var em = widthEm(s), target = avail * 0.985;
+    var sp = fitCharSpacing(s, pt0, avail);
+    if (em * (1 + sp / 100) * pt0 * 100 <= target) return { sp: sp, pt: pt0 };
+    for (var p2 = pt0 - 1; p2 >= 8; p2--) {
+      if (em * 0.85 * p2 * 100 <= target) return { sp: -15, pt: p2 };
+    }
+    return { sp: -15, pt: 8 };
+  }
+  // 회사정보 블록 주소 1줄: 길면 자간을 줄여 맞추고, 여유가 있으면 단어 사이 공백을 늘려
+  // 블록 좌우 폭을 채운다 (이미지 2처럼 왼쪽 시작선·오른쪽 끝선 정렬).
+  function fitAddressLine(text, pt, avail) {
+    var s = trim(text).replace(/\s+/g, ' ');
+    var pt0 = Number(pt) || 12;
+    if (!s) return { text: '', sp: 0, pt: pt0 };
+    var fit = fitOneLine(s, pt0, avail);
+    if (fit.sp < 0 || fit.pt !== pt0) return { text: s, sp: fit.sp, pt: fit.pt };
+    var parts = s.split(' ');
+    if (parts.length < 2) return { text: s, sp: 0, pt: pt0 };
+    var unit = pt0 * 100, spaceW = 0.5 * unit;
+    var target = avail * 0.97, natural = widthEm(s) * unit;
+    var slack = target - natural;
+    if (slack < spaceW) return { text: s, sp: 0, pt: pt0 };
+    var totalExtra = Math.round(slack / spaceW), gaps = parts.length - 1;
+    var base = Math.floor(totalExtra / gaps), rem = totalExtra % gaps;
+    var out = parts[0];
+    for (var i = 0; i < gaps; i++) {
+      var n1 = base + (i < rem ? 1 : 0);
+      var sep = ''; for (var k = 0; k < 1 + n1; k++) sep += ' ';
+      out += sep + parts[i + 1];
+    }
+    return { text: out, sp: 0, pt: pt0 };
   }
 
   /* ---------- 표 외곽 테두리: 바깥 4면 0.4mm 굵은 실선, 내부 0.12mm ----------
@@ -906,25 +1024,61 @@
       mm = s.match(/^㈜\s*(.*)$/);
       if (mm) return ['㈜', mm[1]];
       mm = s.match(/^주식회사\s*(.*)$/);
-      if (mm) return ['주식회사', mm[1]];
+      if (mm) return ['㈜', mm[1]];
       return ['', s];
     }
 
-    // 서명부 오른쪽 회사 블록 — 테두리 없는 3행 표 (주소 / ㈜+회사명 / 대표이사+성명)
-    // 원본 양식: HY그래픽M 11pt 굵게, 3칸 모두 오른쪽 정렬, 표는 문단 오른쪽 정렬
+    // 서명부 오른쪽 회사정보 블록 (이미지 2 형식) — 테두리 없는 3행 2열 표, 블록 폭 32515 HWPUNIT
+    //  1줄: 회사 주소 (우편번호 제거, 괄호 동명 유지, 길면 자간 축소 / 여유가 있으면 단어 사이 공백으로 좌우 폭 채움)
+    //  2줄: ㈜ + 상호 (블록 좌우 폭에 균등 배분)
+    //  3줄: 왼쪽 대표이사 · 오른쪽 대표자명 (오른쪽 칸 안에서 균등 배분, 블록 오른쪽 끝 정렬)
+    // 원본 양식: HY그래픽M 11pt 굵게, 표는 문단 오른쪽 정렬
+    var CO_W = 32515, CO_LEFT = 22760, CO_RIGHT = 9755, CO_PT = 11;
     function companyBlock() {
       if (!companyAddress && !companyName && !ceoName) return [];
+      var addr = stripPostalCode(companyAddress);
+      var addrFit = fitAddressLine(addr, CO_PT, CO_W);
       var corp = splitCorp(companyName);
-      var ceoSpaced = ceoName ? ' ' + trim(ceoName).replace(/\s+/g, '').split('').join('    ') : '';
+      var coName = (corp[0] || '') + (corp[1] || '');
+      var ceo = trim(ceoName).replace(/\s+/g, '');
       var rows = [
-        { h: 3080, cells: [C(companyAddress || '', { cs: 3, ch: 'signLabel', p: 'tr160' })] },
-        { h: 2231, cells: [C(corp[0], { ch: 'signName', p: 'tr160' }), C(corp[1], { cs: 2, ch: 'signName', p: 'tr160' })] },
-        { h: 2231, cells: [C('대 표 이 사', { cs: 2, ch: 'signLabel', p: 'tr160' }), C(ceoSpaced, { ch: 'signName', p: 'tr160' })] }
+        { h: 3220, cells: [C(addrFit.text, { cs: 2, ch: 'signCo', p: 'tl160', sp: addrFit.sp || undefined, fs: addrFit.pt !== CO_PT ? addrFit.pt : undefined })] },
+        { h: 2700, cells: [C(coName, { cs: 2, ch: 'signCo', p: 'tdist160', dist: true })] },
+        { h: 2700, cells: [C('대 표 이 사', { ch: 'signCo', p: 'tl160' }), C(ceo, { ch: 'signCo', p: 'tdist160', dist: true })] }
       ];
-      return [T([14010, 5094, 13411], rows, { w: 32515, bf: 'none', pa: 'right160', inM: [141, 141, 141, 141], outM: [140, 140, 140, 140] })];
+      return [T([CO_LEFT, CO_RIGHT], rows, { w: CO_W, bf: 'none', pa: 'right160', inM: [0, 0, 0, 0], outM: [0, 0, 0, 0] })];
     }
     function clientLine() {
       return P('client', client ? client + ' 귀하' : '귀하');
+    }
+
+    // 선임계 책임기술인 정보 블록 (이미지 1 형식) — 테두리 없는 5행 4열 표, 본문 폭 46490 HWPUNIT
+    //  [역할] | [라벨: 성명·주소·주민등록번호·기술면허종별·기술면허번호 — 6자 폭에 균등 배분] | [:] | [값 좌측 정렬]
+    //  · 1행 왼쪽에만 사업책임기술인 : / 분야책임기술인 :
+    //  · 콜른(:) 위치가 5행 모두 수직 정렬, 값은 : 바로 오른쪽에 좌측 정렬
+    //  · 주소는 괄호 (...) 안 글자 제거, 길면 자간을 단계적으로 줄여 한 줄 유지
+    var SN_COLS = [10350, 7200, 1200, 27740];
+    var SN_PT = 12;
+    function seonimInfoBlock(roleLabel, pv) {
+      var lw = SN_COLS[1], vw = SN_COLS[3];
+      var addr = stripParentheses(pv.address);
+      var addrFit = fitOneLine(addr, SN_PT, vw);
+      function row(roleText, lab, value, sp, fs) {
+        return { h: 2160, cells: [
+          C(roleText, { ch: 'td12', p: 'tl160' }),
+          C(lab, { ch: 'td12', p: 'tdist160', dist: true }),
+          C(':', { ch: 'td12', p: 'tc160' }),
+          C(value, { ch: 'td12', p: 'tl160', sp: sp || undefined, fs: fs || undefined })
+        ] };
+      }
+      var rows = [
+        row(roleLabel + ' :', '성명', spacedName3(pv.name)),
+        row('', '주소', addr, addrFit.sp, addrFit.pt !== SN_PT ? addrFit.pt : 0),
+        row('', '주민등록번호', maskRrn(pv.rrn)),
+        row('', '기술면허종별', pv.license),
+        row('', '기술면허번호', pv.licenseNo)
+      ];
+      return T(SN_COLS, rows, { w: 46490, bf: 'none', pa: 'left160', inM: [0, 0, 0, 0], outM: [0, 0, 0, 0] });
     }
 
     /* 1. 표지 */
@@ -954,10 +1108,11 @@
       B(52), B(52), B(52), B(40), B(30),
       P('coverDate', m.coverMonth ? m.coverMonth : '(제출 연월)'),
       B(44), B(44), B(44), B(16), B(12), B(27), B(27),
-      // 표지 하단 로고 자리 — 원본 서식의 로고 박스(29332×3057 HWPUNIT)와 같은 위치·크기의 1칸 표
+      // 표지 하단 로고 자리 — 원본 서식의 로고 박스(29332×3057 HWPUNIT)와 같은 위치·크기의 1칸 표.
+      // 표 테두리는 선없음 (안내 문구 자리·정렬은 그대로 둔다)
       T([29332], [
-        { h: 3057, cells: [C('회사 로고', { ch: 'logoPh', p: 'tc160', bf: 'bd[tttt]' })] }
-      ], { w: 29332, bf: 'bd[tttt]', pa: 'center160', inM: [510, 510, 141, 141], outM: [283, 283, 283, 283] })
+        { h: 3057, cells: [C('회사 로고', { ch: 'logoPh', p: 'tc160', bf: 'none' })] }
+      ], { w: 29332, bf: 'none', pa: 'center160', inM: [510, 510, 141, 141], outM: [283, 283, 283, 283] })
     ]);
 
     /* 2. 목차 */
@@ -1163,11 +1318,7 @@
         P('formB', '용  역  명 : ' + projectName),
         P('formB', '계 약 금  액 : ' + m.amountKor + '  (￦' + m.amountComma + ')'),
         B(22),
-        P('seonimLine', label + ' :  성  명 : ' + spacedName3(pv.name)),
-        P('seonimIndent', '   주  소 : ' + pv.address),
-        P('seonimIndent', '   주민등록번호 : ' + pv.rrn),
-        P('seonimIndent', '   기술면허종별 : ' + pv.license),
-        P('seonimIndent', '   기술면허번호 : ' + pv.licenseNo),
+        seonimInfoBlock(label, pv),
         B(36),
         P('body250', stmt),
         B(24),
@@ -1196,7 +1347,7 @@
         { h: 3000, cells: [C('성           명 ', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(lp.name, { ch: 'resTd', a: 'l', p: 'tl160' })] },
         { h: 3000, cells: [C('현    주    소 ', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(lp.address, { ch: 'resTd', a: 'l', p: 'tl160' })] },
         { h: 3000, cells: [C('생  년  월  일 ', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(lp.birth, { ch: 'resTd', a: 'l', p: 'tl160' })] },
-        { h: 3000, cells: [C('주 민 등 록 번 호 ', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(lp.rrn, { ch: 'resTd', a: 'l', p: 'tl160' })] }
+        { h: 3000, cells: [C('주 민 등 록 번 호 ', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(maskRrn(lp.rrn), { ch: 'resTd', a: 'l', p: 'tl160' })] }
       ], { w: 47620, bf: 'none', inM: [140, 140, 140, 140], outM: [138, 138, 138, 138] }));
       rsBlocks.push(B(22), B(22));
       rsBlocks.push(P('resumeH1', '학  력  사  항'));
@@ -1277,7 +1428,7 @@
           C(pv.roleLabel, { ch: 'td10', p: 'tc160' }),
           C(pv.position, { ch: 'td10', p: 'tc160' }),
           C(pv.name, { ch: 'td10', p: 'tc160' }),
-          C(maskSecurityRrn(pv.rrn), { ch: 'td10', p: 'tc160' }),
+          C(maskRrn(pv.rrn), { ch: 'td10', p: 'tc160' }),
           C('', { ch: 'td10', p: 'tc160' }),
           C(pv.note, { ch: 'td10', a: 'l', p: 'tl160' })
         ] });
@@ -1293,7 +1444,7 @@
       B(12),
       P('dateRight', m.submitDate ? fmtKoreanYMBody(m.submitDate) : ''),
       B(12),
-      P('body130', (splitCorp(companyName)[0] || '') + splitCorp(companyName)[1]),
+      P('body130', toParenCorpName(companyName)),
       secTbl,
       B(24),
       clientLine()
@@ -1318,7 +1469,7 @@
           C(pv.roleLabel, { ch: 'rosterTd', p: 'tc150' }),
           C(per.replace(/\s*~\s*/, '\n〜'), { ch: 'rosterTd', p: 'tc150' }),
           C(pv.name, { ch: 'rosterTd', p: 'tc150' }),
-          C(pv.rrn, { ch: 'rosterTd', p: 'tc150' }),
+          C(maskRrn(pv.rrn), { ch: 'rosterTd', p: 'tc150' }),
           C(lic || '-', { ch: 'rosterTd', p: 'tc150' }),
           C(pv.note, { ch: 'rosterTd', a: 'l', p: 'tl150' })
         ] });
@@ -1335,7 +1486,7 @@
       P('rosterLine', '용  역  명 : ' + projectName),
       P('rosterLine130', '', { runs: [
         { x: '용  역  기  간 : ' + rosterPeriod + '        ', ch: 'body' },
-        { x: companyName, ch: 'rosterCo' }
+        { x: toParenCorpName(companyName), ch: 'rosterCo' }
       ] }),
       rosterTbl,
       clientLine()
@@ -2110,7 +2261,14 @@
     addUnmatchedRecords: addUnmatchedRecords,
     DETAIL_STANDARD_ORDER: DETAIL_STANDARD_ORDER,
     DETAIL_STANDARD_ORDER_WIDE: DETAIL_STANDARD_ORDER_WIDE,
-    maskSecurityRrn: maskSecurityRrn,
+    maskSecurityRrn: maskRrn,
+    maskRrn: maskRrn,
+    stripPostalCode: stripPostalCode,
+    stripParentheses: stripParentheses,
+    toParenCorpName: toParenCorpName,
+    widthEm: widthEm,
+    fitCharSpacing: fitCharSpacing,
+    fitAddressLine: fitAddressLine,
     reconstructPdfLines: reconstructPdfLines,
     parseContractLines: parseContractLines,
     suggestClient: suggestClient,
@@ -2118,6 +2276,7 @@
     prettifyProjectName: prettifyProjectName,
     gradeTitle: gradeTitle,
     roleLabel: roleLabel,
+    fitOneLine: fitOneLine,
     buildModel: buildModel,
     buildDoc: buildDoc,
     emptyState: emptyState,

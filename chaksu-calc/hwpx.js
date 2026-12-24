@@ -70,6 +70,7 @@
     { n: 'client', pt: 16, f: 0, b: 1, sp: -10 },
     { n: 'signLabel', pt: 11, f: 5, b: 1 },
     { n: 'signName', pt: 11, f: 5, b: 1, sp: 10 },
+    { n: 'signCo', pt: 11, f: 5, b: 1 },
     { n: 'td10', pt: 10, f: 0 },
     { n: 'th11', pt: 11, f: 0, b: 1 },
     { n: 'orgTh', pt: 11, f: 3, b: 1 },
@@ -133,7 +134,8 @@
     { n: 'left100', a: 'LEFT', ls: 100 },
     { n: 'center100', a: 'CENTER', ls: 100 },
     { n: 'tc150', a: 'CENTER', v: 'CENTER', ls: 150 },
-    { n: 'tl150', a: 'LEFT', v: 'CENTER', ls: 150 }
+    { n: 'tl150', a: 'LEFT', v: 'CENTER', ls: 150 },
+    { n: 'tdist160', a: 'DISTRIBUTE', v: 'CENTER', ls: 160 }
   ];
   var PARA_ID = {};
   PARA_DEFS.forEach(function (d, i) { PARA_ID[d.n] = i; });
@@ -298,9 +300,10 @@
       '<hh:shadow type="NONE" color="#B2B2B2" offsetX="10" offsetY="10"/>' +
       '</hh:charPr>';
   }
-  function charPropsXml() {
-    var out = ['<hh:charProperties itemCnt="' + CH_DEFS.length + '">'];
-    CH_DEFS.forEach(function (d, i) { out.push(charPrXml(i, d)); });
+  function charPropsXml(extraDefs) {
+    var all = CH_DEFS.concat(extraDefs || []);
+    var out = ['<hh:charProperties itemCnt="' + all.length + '">'];
+    all.forEach(function (d, i) { out.push(charPrXml(i, d)); });
     out.push('</hh:charProperties>');
     return out.join('');
   }
@@ -331,11 +334,11 @@
     return out.join('');
   }
 
-  function headerXml(extraBd, extraPara) {
+  function headerXml(extraBd, extraPara, extraCh) {
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<hh:head ' + NS + ' version="1.2" secCnt="1">' +
       '<hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/>' +
-      '<hh:refList>' + fontFacesXml() + borderFillsXml(extraBd) + charPropsXml() +
+      '<hh:refList>' + fontFacesXml() + borderFillsXml(extraBd) + charPropsXml(extraCh) +
       '<hh:tabProperties itemCnt="2"><hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/><hh:tabPr id="1" autoTabLeft="1" autoTabRight="0"/></hh:tabProperties>' +
       '<hh:numberings itemCnt="0"></hh:numberings>' +
       paraPropsXml(extraPara) +
@@ -374,6 +377,8 @@
     this.extraBdList = [];
     this.extraPara = {};
     this.extraParaList = [];
+    this.extraCh = {};
+    this.extraChList = [];
   }
   SectionBuilder.prototype.nextPid = function () { this.pid += 1; return this.pid - 1; };
 
@@ -408,6 +413,22 @@
     var id = PARA_DEFS.length + this.extraParaList.length;
     this.extraParaList.push(def);
     this.extraPara[key] = id;
+    return id;
+  };
+
+  // 자간(sp %)·글자 크기(fs pt)를 바꿔야 하는 셀(긴 주소 한 줄 맞춤 등)은 글자 모양을 복제해 별도 charPr로 만든다.
+  SectionBuilder.prototype.charIdFor = function (name, sp, fs) {
+    var baseName = CH_ID[name] != null ? name : 'base';
+    var spN = (sp == null || sp === 0 || isNaN(Number(sp))) ? null : Math.round(Number(sp));
+    var fsN = (fs == null || fs === 0 || isNaN(Number(fs))) ? null : Math.round(Number(fs));
+    if (spN == null && fsN == null) return CH_ID[baseName];
+    var key = baseName + '@' + (fsN != null ? fsN : '') + '/' + (spN != null ? spN : '');
+    if (this.extraCh[key] != null) return this.extraCh[key];
+    var base = CH_BY_NAME[baseName] || CH_BY_NAME.base;
+    var def = { n: key, pt: fsN != null ? fsN : base.pt, f: base.f, b: base.b, c: base.c, sp: spN != null ? spN : (base.sp || 0), ratio: base.ratio, rel: base.rel };
+    var id = CH_DEFS.length + this.extraChList.length;
+    this.extraChList.push(def);
+    this.extraCh[key] = id;
     return id;
   };
 
@@ -471,6 +492,7 @@
     return cell.hd ? 'th11' : 'td10';
   }
   function cellPt(cell) {
+    if (cell && cell.fs) return Number(cell.fs);
     var d = CH_BY_NAME[cellCharName(cell)];
     return d ? d.pt : 10;
   }
@@ -542,7 +564,8 @@
       var w = 0;
       for (var d0 = 0; d0 < p.cs; d0++) w += colW[p.col + d0];
       var avail = Math.max(200, w - inM[0] - inM[1]);
-      return Core.wrapCount(p.cell.x, cellPt(p.cell), avail);
+      var spF = 1 + ((Number(p.cell.sp) || 0) / 100);
+      return Core.wrapCount(p.cell.x, cellPt(p.cell), avail / Math.max(0.4, spF));
     }
     function cellNeed(p, ln) {
       var pt = cellPt(p.cell);
@@ -604,12 +627,13 @@
         for (var dr2 = 0; dr2 < p.rs; dr2++) h += rowH[p.row + dr2];
         var bf = cellBfId(this, cell, tbl, p, nCols);
         var charName = cellCharName(cell);
+        var charId = this.charIdFor(charName, cell.sp, cell.fs);
         var paraId = this.paraId(cellParaKey(cell), k);
         var lineTexts = String(cell.x == null ? '' : cell.x).replace(/\r\n?/g, '\n').split('\n');
         var sub = '<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">';
         lineTexts.forEach(function (lt) {
           var pid = this.nextPid();
-          var run = lt !== '' ? '<hp:run charPrIDRef="' + CH_ID[charName] + '"><hp:t>' + esc(lt) + '</hp:t></hp:run>' : '<hp:run charPrIDRef="' + CH_ID[charName] + '"></hp:run>';
+          var run = lt !== '' ? '<hp:run charPrIDRef="' + charId + '"><hp:t>' + esc(lt) + '</hp:t></hp:run>' : '<hp:run charPrIDRef="' + charId + '"></hp:run>';
           sub += '<hp:p id="' + pid + '" paraPrIDRef="' + paraId + '" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">' + run + '</hp:p>';
         }, this);
         sub += '</hp:subList>';
@@ -798,7 +822,7 @@
       { name: 'META-INF/container.xml', data: CONTAINER_XML },
       { name: 'META-INF/manifest.xml', data: MANIFEST_XML },
       { name: 'Contents/content.hpf', data: contentHpfXml(title) },
-      { name: 'Contents/header.xml', data: headerXml(sb.extraBdList, sb.extraParaList) },
+      { name: 'Contents/header.xml', data: headerXml(sb.extraBdList, sb.extraParaList, sb.extraChList) },
       { name: 'Contents/section0.xml', data: sectionXml },
       { name: 'settings.xml', data: SETTINGS_XML },
       { name: 'Preview/PrvText.txt', data: previewText }

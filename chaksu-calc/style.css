@@ -285,6 +285,11 @@
 .ck-tbl td.ch-td12 { font-size: 1em; }
 .ck-tbl td.ch-signLabel { font-size: .917em; font-weight: 700; font-family: var(--ck-hyper); }
 .ck-tbl td.ch-signName { font-size: .917em; font-weight: 700; font-family: var(--ck-hyper); letter-spacing: .08em; }
+.ck-tbl td.ch-signCo { font-size: .917em; font-weight: 700; font-family: var(--ck-hyper); }
+/* 배분 정렬 셀(선임계 라벨·회사정보 상호/대표자명): 글자를 블록 좌우 끝에 균등 배치 */
+.ck-tbl td.p-tdist160 { line-height: 1.6; }
+.ck-tbl td .ck-dist { display: flex; justify-content: space-between; width: 100%; white-space: nowrap; }
+.ck-tbl td .ck-dist > span { display: block; flex: 0 1 auto; min-width: 0; }
 .ck-tbl td[data-bd] { border-style: solid; }
 .ck-tbl td[data-bd="x"] { border-width: 0 !important; }
 
