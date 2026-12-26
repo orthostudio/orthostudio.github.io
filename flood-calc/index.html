@@ -2286,6 +2286,7 @@ async function loadStaticStations() {
     window.initialData = d;
     if (d.cachedStations) Object.assign(cachedMap, d.cachedStations);
     refreshCachedLabels();
+    if (state.freqMode === 'regional') renderRegionalCheckboxes();
   } catch (e) { /* file:// 등 fetch 불가 환경은 무시 */ }
 }
 function refreshCachedLabels() {
