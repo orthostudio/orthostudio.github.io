@@ -628,6 +628,8 @@
       <strong>표준지침 산정 기준</strong> · 지속기간 D시간 이동합계 <code>P(D) = max Σ R(t..t+D-1)</code> · 강우역전 발생 시 <code>P(D) = max(P(D), P(D-1))</code> 보정
     </div>
 
+    <div class="formula-box hidden" id="data-qc-note"></div>
+
     <div class="table-wrap">
       <table id="tbl-fixed"></table>
     </div>
@@ -647,9 +649,10 @@
     <p class="sub">고정시강우(00~01시 등)는 실제 임의의 60분 최대치보다 작게 기록되므로, 지침의 고정-임의시간 환산계수(CF)를 곱해 임의시간 연최대 계열로 변환합니다.</p>
 
     <div class="pill-group" id="cf-mode-group">
-      <button class="pill" data-cf="table">표준지침 고정표 (1h~72h, 미수록 구간 회귀식 보간)</button>
+      <button class="pill" data-cf="table">표준지침 고정표 &lt;표 2.1&gt; (1~48h, 미수록 지속기간은 회귀식)</button>
       <button class="pill active" data-cf="reg">회귀식 CF = 0.1346·D^(-1.4170) + 1.0014</button>
     </div>
+    <p class="sub" style="margin-top:8px;">지침 2.1.1 다(4): 강우지속기간이 <strong>48시간을 초과하면 환산계수를 적용하지 않습니다(CF = 1.000)</strong> — 회귀식·표 모드 공통. 60분은 일자료 실측(m60, <code>hr1MaxRn</code>)이 있으면 실측을 우선하고, 실측이 정시 1시간 연최대보다 작으면 <code>max(m60, 고정 1h)</code>로 보정해 2단계 QC에 표시합니다.</p>
 
     <div class="table-wrap">
       <table id="tbl-cf"></table>
@@ -734,6 +737,7 @@
         <div id="logpoly-eval" style="font-size:13px;font-weight:600;padding-top:4px;">-</div>
       </div>
     </div>
+    <p class="sub" style="margin:-4px 0 10px;">※ 지침 2.2.2(3): 1시간 미만 지속기간에는 전대수 다항식 채택을 지양하고 General형 강우강도식 사용을 권장합니다. <code>t &lt; 60분</code> 결과는 적합 구간(60~4,320분) 밖 외삽 참고값입니다.</p>
     <div class="table-wrap" style="margin-bottom:14px;">
       <table id="tbl-logpoly"></table>
     </div>
@@ -802,20 +806,21 @@
         <input type="number" id="basin-area" value="42.5" step="0.1" min="0.1">
       </div>
       <div class="field-box">
-        <span class="field-label">권역별 ARF 모형 (지속기간 연동)</span>
+        <span class="field-label">ARF 권역 (지침 &lt;표 2.2&gt; 회귀상수)</span>
         <select id="arf-basin">
-          <option value="han" selected>한강 권역 (지속기간별 ARF)</option>
-          <option value="nakdong">낙동강 권역 (지속기간별 ARF)</option>
-          <option value="geum">금강 권역 (지속기간별 ARF)</option>
-          <option value="yeongsan">영산강·섬진강 권역 (지속기간별 ARF)</option>
-          <option value="simple">단순 면적 근사식</option>
+          <option value="han" selected>한강 권역</option>
+          <option value="nakdong">낙동강 권역</option>
+          <option value="geum">금강 권역</option>
+          <option value="yeongsan">영산강 권역</option>
         </select>
       </div>
       <div class="field-box">
-        <span class="field-label">ARF 직접 지정 (비워두면 권역 모형)</span>
-        <input type="number" id="manual-arf" placeholder="자동 계산" step="0.001" min="0.5" max="1">
+        <span class="field-label">ARF 직접 지정 (비워두면 표 2.2 자동 계산)</span>
+        <input type="number" id="manual-arf" placeholder="자동 계산 (표 2.2)" step="0.001" min="0.5" max="1">
       </div>
     </div>
+
+    <div class="formula-box"><strong>ARF 산정 (지침 2.3.1(8), &lt;표 2.2&gt;)</strong> · <code>ARF(A) = 1 − M · exp[−(a·A<sup>b</sup>)<sup>−1</sup>]</code> · 재현기간·권역·지속기간별 회귀상수 M·a·b 내장(10개 재현기간 × 4개 권역 × 12개 지속기간 1·2·3·4·6·9·12·15·18·24·48·72h) · A &lt; 25.9㎢ → 1.000 · 표에 없는 지속기간은 인접 지속기간 ARF의 선형보간(2.3.1(7)) · 48시간 초과도 &lt;표 2.2&gt; 72h 열까지 적용</div>
 
     <div class="formula-box" id="arf-summary">-</div>
 
@@ -855,8 +860,13 @@
         <input type="number" id="basin-H" value="285" step="1" min="1">
       </div>
       <div class="field-box">
-        <span class="field-label">저류상수 α 계수 (기본 1.0)</span>
-        <input type="number" id="basin-alpha" value="1.0" step="0.05" min="0.5" max="2.0">
+        <span class="field-label">저류상수 α 계수 (지침 기준 1.45 · 산지 1.20 · 평지 1.70)</span>
+        <input type="number" id="basin-alpha" value="1.45" step="0.05" min="0.5" max="2.0">
+        <div class="row" style="gap:4px;margin-top:6px;">
+          <button type="button" class="btn btn-sm" onclick="setAlpha(1.2)">산지 1.20</button>
+          <button type="button" class="btn btn-sm" onclick="setAlpha(1.45)">기준 1.45</button>
+          <button type="button" class="btn btn-sm" onclick="setAlpha(1.7)">평지 1.70</button>
+        </div>
       </div>
       <div class="field-box">
         <span class="field-label">유출곡선지수 CN (AMC-II 기준)</span>
@@ -957,7 +967,7 @@
   <nav aria-label="홍수량 산정 실무 가이드">
     <a href="/guides/fixed-to-arbitrary-rainfall.html">가이드 05 · 고정·임의시간 강우량 환산</a>
     <a href="/guides/regional-frequency-l-moments.html">가이드 06 · 지점빈도해석과 L-모멘트 지역빈도해석</a>
-    <a href="/guides/clark-unit-hydrograph-and-arf.html">가이드 07 · 합리식과 서경대 Clark 단위도법</a>
+    <a href="/guides/clark-unit-hydrograph-and-arf.html">가이드 07 · 서경대 Clark 단위도법과 ARF·Huff·NRCS CN</a>
     <a href="/guides/muskingum-channel-routing.html">가이드 08 · 대유역 분할과 Muskingum 하도추적</a>
   </nav>
   <p>국토지리정보원·환경부·Autodesk의 공식 서비스가 아닙니다. 문의: <a href="mailto:penncom3@naver.com">penncom3@naver.com</a></p>
@@ -967,7 +977,76 @@
 const DURATIONS = Array.from({ length: 72 }, (_, i) => i + 1);
 const TICK_DURATIONS = [1, 2, 3, 4, 6, 9, 12, 18, 24, 36, 48, 72];
 const RETURN_PERIODS = [10, 20, 30, 50, 80, 100, 200];
-const CF_TABLE = { 1: 1.136, 2: 1.051, 3: 1.031, 4: 1.020, 6: 1.012, 9: 1.007, 12: 1.005, 18: 1.004, 24: 1.003, 36: 1.002, 48: 1.002, 72: 1.000 };
+// 표준지침 <표 2.1> 고정시간-임의시간 환산계수 (1~48시간). 48시간 초과는 지침 2.1.1 다(4)에 따라 CF=1.000(미적용)
+const CF_TABLE = { 1: 1.136, 2: 1.051, 3: 1.031, 4: 1.020, 6: 1.012, 9: 1.007, 12: 1.005, 18: 1.004, 24: 1.003, 48: 1.002 };
+
+// 표준지침 <표 2.2> 면적고정형 면적우량환산계수 회귀식의 회귀상수 (환경부 『홍수량 산정 표준지침』 2019.7, p.18~20)
+// ARF(A) = 1 − M · exp[ −(a · A^b)^−1 ]   (A: 유역면적 ㎢)
+// ARF_COEFFS[재현기간][권역] = ARF_TABLE_DURS 순서의 [M, a, b]
+const ARF_TABLE_DURS = [1, 2, 3, 4, 6, 9, 12, 15, 18, 24, 48, 72];
+const ARF_REGIONS = { han: '한강', nakdong: '낙동강', geum: '금강', yeongsan: '영산강' };
+const ARF_COEFFS = {
+  2: {
+    han: [[1.2085,0.0995,0.289],[1.4664,0.1013,0.2424],[1.783,0.1047,0.21],[1.9837,0.1001,0.1999],[2.7809,0.1005,0.1693],[1.675,0.1001,0.187],[2.604,0.0983,0.1576],[1.5264,0.1001,0.1758],[1.6216,0.1,0.1677],[1.75,0.1001,0.1606],[1.9251,0.1006,0.1401],[0.8,0.1,0.1686]],
+    nakdong: [[1.2563,0.1356,0.2483],[1.577,0.1364,0.2],[2.0323,0.1405,0.1639],[2.4575,0.1278,0.1542],[2.5303,0.1194,0.1509],[1.8593,0.1197,0.1606],[1.0509,0.1103,0.1998],[1.0436,0.1045,0.1996],[0.9,0.1063,0.1999],[1.6908,0.109,0.151],[1.6519,0.1065,0.1455],[1.6949,0.1002,0.1479]],
+    geum: [[1.1,0.101,0.31],[1.3359,0.1195,0.2397],[1.568,0.1148,0.215],[1.44,0.1158,0.2119],[2.9403,0.1257,0.1447],[1.7378,0.1226,0.1666],[1.173,0.1028,0.205],[1.49,0.1052,0.182],[2.6,0.103,0.15],[2.5342,0.1,0.1493],[1.1196,0.1,0.174],[1.0385,0.1004,0.1673]],
+    yeongsan: [[1.0016,0.1282,0.2991],[1.0407,0.1235,0.2635],[1.1347,0.1188,0.2383],[1.238,0.1258,0.2099],[1.2274,0.1319,0.1905],[1.3031,0.1361,0.1672],[1.249,0.1354,0.1614],[1.41,0.133,0.15],[1.345,0.133,0.15],[1.175,0.133,0.15],[0.85,0.1104,0.18],[0.332,0.105,0.259]],
+  },
+  5: {
+    han: [[1.135,0.1033,0.3088],[1.24,0.11,0.27],[1.191,0.1,0.2747],[1.333,0.1,0.25],[1.999,0.1003,0.1998],[1.6083,0.1018,0.2],[1.4901,0.1002,0.1951],[1.2195,0.1,0.2],[1.1,0.1001,0.2],[1.575,0.1009,0.1714],[1.2858,0.1038,0.1599],[0.735,0.1038,0.18]],
+    nakdong: [[1.1538,0.1492,0.2644],[1.534,0.15,0.2],[1.4367,0.15,0.1948],[1.374,0.143,0.196],[1.5796,0.15,0.163],[1.6508,0.1496,0.1526],[0.9835,0.1482,0.188],[0.9084,0.1393,0.195],[0.9,0.142,0.185],[1.6271,0.1432,0.1374],[1.5107,0.1313,0.1425],[1.29,0.137,0.14]],
+    geum: [[1.183,0.1033,0.3088],[1.368,0.1146,0.255],[1.748,0.114,0.218],[1.635,0.1158,0.215],[2.5,0.1257,0.165],[2.78,0.1226,0.155],[2.4526,0.1001,0.1804],[1.73,0.1002,0.196],[2.239,0.1002,0.1747],[2.1172,0.1019,0.1679],[1.246,0.1001,0.1837],[1.2122,0.1037,0.1736]],
+    yeongsan: [[0.9491,0.1492,0.3237],[0.9555,0.1238,0.2947],[1.05,0.1379,0.246],[1.093,0.1392,0.225],[1.56,0.145,0.1711],[1.78,0.1387,0.155],[1.61,0.142,0.15],[0.9,0.131,0.196],[0.667,0.121,0.23],[0.59,0.121,0.235],[0.6305,0.1104,0.2253],[0.5138,0.0966,0.2575]],
+  },
+  10: {
+    han: [[1.121,0.1033,0.315],[1.103,0.1,0.306],[1.238,0.1,0.2747],[1.39,0.1,0.25],[1.9648,0.1045,0.1999],[1.6118,0.1045,0.2],[1.5,0.1005,0.198],[1.24,0.1005,0.201],[1.135,0.1005,0.199],[1.573,0.1,0.175],[1.2396,0.1038,0.1626],[0.665,0.1038,0.19]],
+    nakdong: [[1.0694,0.15,0.2822],[1.0939,0.15,0.2497],[1.4363,0.1482,0.1997],[1.3699,0.143,0.1992],[1.49,0.146,0.1768],[1.58,0.1494,0.16],[0.9298,0.148,0.1971],[0.9084,0.1393,0.1992],[0.9,0.142,0.1896],[1.4981,0.144,0.145],[1.1109,0.1385,0.1581],[1.29,0.1415,0.14]],
+    geum: [[1.184,0.1009,0.315],[1.31,0.11,0.27],[1.76,0.115,0.22],[1.72,0.1158,0.215],[2.46,0.1257,0.17],[4.1,0.121,0.14],[2.3502,0.1009,0.1855],[2.3277,0.101,0.1804],[1.9867,0.1006,0.185],[1.765,0.101,0.1828],[1.24,0.101,0.1883],[1.13,0.104,0.182]],
+    yeongsan: [[0.9194,0.1493,0.3433],[0.9414,0.1497,0.2803],[1.005,0.1497,0.246],[1.134,0.146,0.221],[1.424,0.1414,0.1843],[1.86,0.1349,0.1586],[1.459,0.1381,0.1629],[0.91,0.124,0.207],[0.701,0.121,0.23],[0.571,0.121,0.245],[0.6459,0.1173,0.2245],[0.555,0.0966,0.2575]],
+  },
+  20: {
+    han: [[1.1,0.1003,0.325],[1.12,0.1,0.306],[1.263,0.1,0.2747],[1.4126,0.1,0.2503],[2.0379,0.1054,0.1982],[1.6095,0.1073,0.1992],[1.4678,0.1027,0.1992],[1.188,0.107,0.1992],[1.3768,0.1104,0.1785],[1.59,0.1,0.175],[1.172,0.107,0.163],[0.84,0.111,0.169]],
+    nakdong: [[1.0422,0.15,0.291],[1.0262,0.1492,0.2644],[1.445,0.1482,0.2],[1.3699,0.1448,0.1992],[1.5037,0.147,0.1768],[1.64,0.1494,0.161],[0.962,0.15,0.1966],[0.9069,0.1482,0.1961],[0.84,0.147,0.196],[1.5295,0.1481,0.1437],[1.0836,0.1442,0.157],[1.29,0.144,0.141]],
+    geum: [[1.204,0.1,0.3157],[1.33,0.11,0.27],[1.748,0.116,0.222],[1.765,0.1158,0.215],[3.21,0.1257,0.156],[4.246,0.121,0.14],[2.3502,0.1004,0.1886],[2.1998,0.1006,0.1865],[1.642,0.1,0.2006],[1.76,0.101,0.185],[1.882,0.105,0.163],[1.0392,0.1074,0.1868]],
+    yeongsan: [[0.9118,0.1496,0.3526],[0.96,0.1497,0.279],[1.0236,0.1497,0.2454],[1.17,0.146,0.221],[1.4639,0.1414,0.1843],[1.832,0.1332,0.1624],[1.29,0.134,0.1778],[0.865,0.124,0.214],[0.662,0.121,0.24],[0.588,0.121,0.245],[0.67,0.1173,0.2245],[0.58,0.0966,0.259]],
+  },
+  30: {
+    han: [[1.097,0.1,0.327],[1.133,0.1,0.3051],[1.2357,0.1001,0.2791],[1.4126,0.1008,0.2509],[2.0381,0.1051,0.1993],[1.6094,0.1087,0.1986],[1.4461,0.1044,0.1994],[1.2088,0.1067,0.1991],[1.3768,0.111,0.1785],[1.6,0.1,0.175],[1.205,0.107,0.162],[0.835,0.1116,0.1692]],
+    nakdong: [[1.039,0.15,0.2927],[1.0375,0.15,0.2625],[1.403,0.149,0.204],[1.37,0.1454,0.2],[1.49,0.1494,0.1774],[1.65,0.15,0.1625],[0.9624,0.1488,0.1991],[0.9152,0.148,0.1974],[0.835,0.147,0.198],[1.5238,0.1491,0.1443],[1.0812,0.1491,0.1543],[1.2984,0.149,0.1379]],
+    geum: [[1.207,0.1,0.3157],[1.3,0.11,0.275],[1.635,0.114,0.232],[1.78,0.1158,0.215],[3.175,0.1257,0.157],[4.308,0.121,0.14],[2.42,0.1004,0.1886],[1.91,0.1006,0.197],[1.634,0.1,0.202],[1.86,0.101,0.1828],[1.91,0.105,0.163],[1.0392,0.108,0.1874]],
+    yeongsan: [[0.9047,0.1492,0.3589],[0.973,0.1497,0.279],[0.997,0.15,0.25],[1.15,0.146,0.224],[1.265,0.138,0.2011],[1.835,0.1343,0.162],[1.175,0.132,0.1881],[0.83,0.124,0.219],[0.665,0.121,0.24],[0.592,0.121,0.245],[0.69,0.1173,0.223],[0.59,0.0966,0.259]],
+  },
+  50: {
+    han: [[1.105,0.1012,0.3245],[1.1335,0.1,0.3063],[1.235,0.1001,0.2796],[1.4127,0.1001,0.2529],[2.0381,0.1055,0.1997],[1.6059,0.1092,0.1992],[1.4434,0.1047,0.2],[1.2088,0.1069,0.1997],[1.36,0.111,0.18],[1.615,0.1,0.175],[1.1706,0.1091,0.1619],[0.881,0.1132,0.1652]],
+    nakdong: [[1.045,0.15,0.2927],[1.0233,0.15,0.2663],[1.39,0.15,0.205],[1.3584,0.1492,0.199],[1.5,0.1494,0.1774],[1.55,0.149,0.169],[0.9705,0.1492,0.2],[0.907,0.149,0.199],[0.845,0.145,0.201],[1.4241,0.1487,0.15],[1.0652,0.1497,0.1555],[1.2984,0.1494,0.1384]],
+    geum: [[1.2075,0.1002,0.316],[1.309,0.11,0.275],[1.65,0.114,0.232],[1.747,0.1158,0.218],[3.268,0.125,0.157],[4.37,0.121,0.14],[2.5669,0.1007,0.1854],[1.91,0.1006,0.198],[1.7179,0.101,0.1989],[1.555,0.099,0.198],[1.93,0.105,0.163],[1.05,0.108,0.188]],
+    yeongsan: [[0.91,0.1494,0.3587],[1.01,0.1497,0.275],[1.046,0.15,0.245],[1.22,0.1498,0.2149],[1.3942,0.1432,0.1885],[1.8853,0.1337,0.1615],[1.17,0.133,0.1881],[0.79,0.124,0.225],[0.67,0.12,0.242],[0.64,0.121,0.24],[0.716,0.1162,0.223],[0.6,0.0966,0.259]],
+  },
+  80: {
+    han: [[1.091,0.1005,0.3302],[1.135,0.1009,0.3064],[1.1879,0.1005,0.2871],[1.4128,0.1005,0.2533],[2.0381,0.1058,0.2],[1.6059,0.1095,0.1996],[1.4318,0.1068,0.1992],[1.2229,0.1072,0.199],[1.356,0.111,0.181],[1.628,0.1,0.175],[1.179,0.1091,0.1619],[0.881,0.1146,0.1646]],
+    nakdong: [[1.048,0.15,0.2939],[1.029,0.15,0.2663],[1.34,0.15,0.21],[1.3502,0.1499,0.1998],[1.508,0.1494,0.1774],[1.563,0.149,0.169],[0.9892,0.1498,0.1989],[0.9071,0.1497,0.1997],[0.853,0.145,0.201],[1.41,0.1487,0.1515],[1.081,0.15,0.1548],[1.2984,0.1498,0.1387]],
+    geum: [[1.2,0.1004,0.318],[1.24,0.115,0.281],[1.66,0.114,0.232],[1.76,0.1158,0.218],[3.3,0.125,0.157],[2.814,0.121,0.165],[2.2991,0.1008,0.1928],[1.928,0.1006,0.198],[1.72,0.1009,0.1997],[1.565,0.099,0.198],[1.95,0.105,0.163],[1.049,0.108,0.189]],
+    yeongsan: [[0.908,0.1498,0.363],[0.95,0.155,0.288],[1.112,0.15,0.2391],[1.223,0.15,0.215],[1.75,0.1499,0.166],[1.92,0.1337,0.161],[1.158,0.135,0.1881],[0.785,0.124,0.226],[0.69,0.12,0.241],[0.653,0.121,0.24],[0.743,0.1162,0.222],[0.611,0.0966,0.259]],
+  },
+  100: {
+    han: [[1.091,0.1008,0.3304],[1.12,0.1,0.3108],[1.188,0.1008,0.2872],[1.4128,0.1007,0.2533],[2.0596,0.1066,0.1987],[1.622,0.1103,0.1984],[1.4318,0.1069,0.1994],[1.223,0.1073,0.1992],[1.34,0.111,0.182],[1.631,0.1,0.175],[1.183,0.1091,0.1619],[0.88,0.1146,0.1649]],
+    nakdong: [[1.055,0.15,0.2939],[1.032,0.15,0.2663],[1.253,0.15,0.219],[1.3502,0.15,0.2],[1.346,0.1499,0.188],[1.552,0.149,0.17],[0.988,0.15,0.1994],[0.91,0.15,0.2],[0.858,0.145,0.201],[1.415,0.1487,0.1515],[1.081,0.15,0.155],[1.2984,0.15,0.1387]],
+    geum: [[1.204,0.1004,0.319],[1.255,0.115,0.28],[1.665,0.114,0.232],[1.735,0.1158,0.22],[3.31,0.125,0.157],[2.829,0.121,0.165],[2.23,0.101,0.195],[1.937,0.1006,0.198],[1.64,0.1,0.205],[1.595,0.101,0.195],[1.93,0.105,0.164],[1.03,0.108,0.1905]],
+    yeongsan: [[0.902,0.1492,0.368],[0.988,0.1592,0.278],[1.03,0.16,0.246],[1.205,0.149,0.218],[1.775,0.15,0.165],[1.92,0.134,0.161],[1.16,0.135,0.1881],[0.808,0.124,0.224],[0.69,0.12,0.242],[0.655,0.121,0.241],[0.754,0.1162,0.221],[0.615,0.0966,0.26]],
+  },
+  200: {
+    han: [[1.0917,0.1,0.3325],[1.1253,0.1,0.3108],[1.1935,0.1,0.2892],[1.4127,0.1001,0.2551],[2.0597,0.1069,0.1991],[1.6221,0.1098,0.1996],[1.4318,0.1076,0.1994],[1.2233,0.1077,0.1992],[1.325,0.111,0.183],[1.64,0.1,0.175],[1.187,0.1091,0.1619],[0.884,0.1146,0.1649]],
+    nakdong: [[1.0469,0.15,0.2974],[1.03,0.15,0.267],[1.2097,0.15,0.2241],[1.3686,0.15,0.2],[1.31,0.1499,0.1911],[1.555,0.149,0.17],[0.988,0.15,0.2],[0.9604,0.1498,0.196],[0.863,0.145,0.201],[1.425,0.1487,0.1515],[1.0623,0.15,0.1568],[1.2984,0.15,0.1394]],
+    geum: [[1.209,0.1004,0.318],[1.257,0.115,0.28],[1.47,0.109,0.253],[1.643,0.115,0.227],[3.4,0.125,0.156],[2.819,0.121,0.166],[2.24,0.101,0.195],[1.9885,0.1004,0.1971],[1.63,0.1,0.206],[1.59,0.101,0.196],[1.915,0.105,0.165],[1.04,0.108,0.1905]],
+    yeongsan: [[0.89,0.1492,0.377],[0.988,0.1592,0.279],[1.026,0.16,0.247],[1.219,0.149,0.217],[1.78,0.15,0.165],[1.905,0.135,0.161],[1.165,0.135,0.1881],[0.83,0.124,0.222],[0.686,0.12,0.243],[0.654,0.121,0.242],[0.743,0.1162,0.223],[0.603,0.0966,0.265]],
+  },
+  500: {
+    han: [[1.0918,0.1004,0.333],[1.1255,0.1006,0.3115],[1.1936,0.1006,0.2899],[1.4128,0.1007,0.2555],[2.0607,0.1077,0.199],[1.6221,0.111,0.1992],[1.434,0.1083,0.1992],[1.2238,0.1084,0.1994],[1.336,0.111,0.183],[1.71,0.1,0.1732],[1.196,0.1091,0.1619],[0.894,0.1146,0.1649]],
+    nakdong: [[1.0533,0.15,0.2973],[1.03,0.15,0.268],[1.167,0.15,0.23],[1.384,0.15,0.2],[1.232,0.15,0.198],[1.545,0.149,0.171],[1.002,0.15,0.2],[0.9825,0.1496,0.1954],[0.873,0.145,0.201],[1.44,0.1487,0.1515],[0.9334,0.15,0.167],[1.311,0.15,0.1394]],
+    geum: [[1.188,0.1004,0.323],[1.262,0.115,0.28],[1.482,0.109,0.253],[1.661,0.115,0.227],[3.12,0.125,0.162],[2.858,0.121,0.166],[2.255,0.101,0.195],[2.017,0.1004,0.1971],[1.607,0.1,0.208],[1.55,0.101,0.1987],[1.935,0.105,0.165],[1.055,0.108,0.1905]],
+    yeongsan: [[0.883,0.15,0.3832],[0.985,0.1592,0.281],[1.02,0.16,0.249],[1.167,0.151,0.222],[1.77,0.15,0.166],[1.88,0.137,0.161],[1.14,0.135,0.191],[0.85,0.135,0.211],[0.79,0.135,0.215],[0.645,0.121,0.245],[0.728,0.1162,0.226],[0.606,0.098,0.265]],
+  },
+};
 
 // Huff 4-quartile dimensionless cumulative curves (0%..100% in 10% increments, ME 2019 / MLIT 2011 standard shape)
 const HUFF_CURVES = {
@@ -984,6 +1063,9 @@ let state = {
   dist: 'gumbel',
   regional: null,
   dailyExt: {},
+  excludedYears: [],   // 자리표시 연도 자동 제외 [{year, days, h24}]
+  m60Qc: [],           // 60분 실측(m60) < 고정 1h QC 보정 [{year, m60, fixed1h}]
+  regionalQc: null,
   years: [],
   daysCount: 0,
   outliers: [],
@@ -1102,6 +1184,8 @@ function parseRawData(text) {
   state.years = years;
   state.daysCount = dayCount;
   state.outliers = outliers;
+  state.excludedYears = [];
+  state.regionalQc = null;
   state.fixedAMS = {};
 
   for (const y of years) {
@@ -1130,12 +1214,14 @@ function parseRawData(text) {
   renderAll();
 
   document.getElementById('parse-badge').textContent = `${years[0]}~${years[years.length-1]} (${years.length}개년)`;
-  document.getElementById('qc-report').innerHTML = `<strong>이상치·결측치 점검 완료</strong> · 총 <strong>${years.length}개년</strong> (${dayCount}일, ${dayCount * 24}시간) 파싱됨 · 이상치 감지: <strong>${outliers.length}건</strong>` + (outliers.length ? '<br>' + outliers.slice(0, 3).join(' / ') : ' (정상)');
+  document.getElementById('qc-report').innerHTML = `<strong>이상치·결측치 점검 완료</strong> · 총 <strong>${years.length}개년</strong> (${dayCount}일, ${dayCount * 24}시간) 파싱됨 · 이상치 감지: <strong>${outliers.length}건</strong>` + (outliers.length ? '<br>' + outliers.slice(0, 3).join(' / ') : ' (정상)') + (state.m60Qc.length ? ` · 60분 실측 QC 보정 <strong>${state.m60Qc.length}개년</strong>` : '');
   document.getElementById('stat-years').textContent = `${years.length}년 / ${dayCount}일`;
   return true;
 }
 
 function getCF(D) {
+  // 지침 2.1.1 다(4): 강우지속기간이 48시간을 초과하는 경우에는 환산계수를 적용하지 않는다 (회귀식·표 모드 공통)
+  if (D > 48) return 1.0;
   if (state.cfMode === 'table') return CF_TABLE[D] || (0.1346 * Math.pow(D, -1.4170) + 1.0014);
   return 0.1346 * Math.pow(D, -1.4170) + 1.0014;
 }
@@ -1307,24 +1393,39 @@ function calcGoF(vals, fit) {
   return { ks, ksCrit, ksPass: ks <= ksCrit, chi2, chiCrit, chiPass: chi2 <= chiCrit, ppcc };
 }
 
+function buildArbitraryAMS(fixedRec, ext) {
+  // 고정시간 AMS 1개년 → 임의시간 AMS 1개년 (점 모드·지역빈도 모드 공용)
+  //  - 1시간: 일자료 m60(hr1MaxRn) 실측 우선, 없으면 고정 1시간 × CF(1)
+  //  - QC: m60 > 0 이면서 고정 1시간 연최대보다 작으면 max(m60, 고정 1h)로 보정 (실측 임의 60분 < 정시 1시간은 불가)
+  //  - 2시간 이상: 고정 AMS × CF(D) (48시간 초과는 getCF가 1.000 반환)
+  //  - CF 적용 후 전 지속기간 강우역전 재보정 P(D) = max(P(D), P(D-1))
+  const row = {};
+  const m60 = ext && ext.m60 > 0 ? ext.m60 : 0;
+  const fixed1h = fixedRec[1] || 0;
+  let m60Qc = null;
+  for (const D of DURATIONS) {
+    if (D === 1 && m60 > 0) {
+      if (m60 < fixed1h) { row[1] = Math.max(m60, fixed1h); m60Qc = { m60, fixed1h }; }
+      else row[1] = m60;
+    } else {
+      row[D] = (fixedRec[D] || 0) * getCF(D);
+    }
+  }
+  for (let k = 1; k < DURATIONS.length; k++) {
+    const dp = DURATIONS[k - 1], dc = DURATIONS[k];
+    if (row[dc] < row[dp]) row[dc] = row[dp];
+  }
+  return { row, m60Qc };
+}
+
 function computeStep3And4() {
   state.slidingAMS = {};
+  state.m60Qc = [];
   for (const y of state.years) {
-    state.slidingAMS[y] = {};
     const ext = state.dailyExt[String(y)];
-    for (const D of DURATIONS) {
-      if (D === 1 && ext && ext.m60 > 0) {
-        state.slidingAMS[y][1] = ext.m60;
-      } else {
-        state.slidingAMS[y][D] = state.fixedAMS[y][D] * getCF(D);
-      }
-    }
-    for (let k = 1; k < DURATIONS.length; k++) {
-      const dp = DURATIONS[k - 1], dc = DURATIONS[k];
-      if (state.slidingAMS[y][dc] < state.slidingAMS[y][dp]) {
-        state.slidingAMS[y][dc] = state.slidingAMS[y][dp];
-      }
-    }
+    const { row, m60Qc } = buildArbitraryAMS(state.fixedAMS[y], ext);
+    state.slidingAMS[y] = row;
+    if (m60Qc) state.m60Qc.push({ year: y, ...m60Qc });
   }
 
   state.freq = {};
@@ -1354,19 +1455,42 @@ function computeStep3And4() {
   }
 }
 
-function getARF(A, D_hr = 24) {
-  const manual = parseFloat(document.getElementById('manual-arf').value);
-  if (!isNaN(manual) && manual > 0 && manual <= 1) return manual;
-  if (A < 25.9 || D_hr > 48) return 1.0;
+function arfFromCoeff(A, c) {
+  // 지침 2.3.1(8): ARF(A) = 1 − M · exp[−(a·A^b)^−1]
+  return 1 - c[0] * Math.exp(-1 / (c[1] * Math.pow(A, c[2])));
+}
+
+function arfInfo(A, D_hr = 24, T = state.T || 50) {
+  const manualEl = document.getElementById('manual-arf');
+  const manual = manualEl ? parseFloat(manualEl.value) : NaN;
+  if (!isNaN(manual) && manual > 0 && manual <= 1) return { value: manual, mode: 'manual' };
+  if (A < 25.9) return { value: 1.0, mode: 'small' }; // 지침 2.3(1): 25.9㎢ 이상만 면적확률강우량 적용
   const basin = document.getElementById('arf-basin').value || 'han';
-  if (basin === 'simple') {
-    return Math.max(0.75, Math.min(1.0, 1.0 - 0.032 * Math.log10(A / 25.9)));
+  const region = ARF_REGIONS[basin] || '한강';
+  const rpKeys = Object.keys(ARF_COEFFS).map(Number);
+  const rp = ARF_COEFFS[T] ? T : rpKeys.reduce((p, c) => Math.abs(c - T) < Math.abs(p - T) ? c : p, 50);
+  const reg = ARF_COEFFS[rp][basin] || ARF_COEFFS[rp].han;
+  const idx = ARF_TABLE_DURS.indexOf(D_hr);
+  if (idx >= 0) {
+    const c = reg[idx];
+    return { value: arfFromCoeff(A, c), mode: 'table', T: rp, region, coeff: c, D: D_hr };
   }
-  // Basin- & duration-dependent ARF profile (short storms attenuate faster with area than 24-48h storms)
-  const basinScale = { han: 1.00, nakdong: 1.08, geum: 0.96, yeongsan: 0.88 }[basin] || 1.0;
-  const durFactor = Math.max(0.25, 1.35 - 0.30 * Math.log10(Math.max(1, D_hr)));
-  const drop = 0.036 * basinScale * durFactor * Math.log10(A / 25.9);
-  return Math.max(0.65, Math.min(1.0, 1.0 - drop));
+  // 지침 2.3.1(7): 회귀상수가 제시되지 않은 지속기간은 인접 지속기간 ARF의 선형보간 (48h 초과 49~71h도 48h·72h 사이 보간)
+  let lo = ARF_TABLE_DURS[0], hi = ARF_TABLE_DURS[ARF_TABLE_DURS.length - 1];
+  for (let i = 0; i < ARF_TABLE_DURS.length - 1; i++) {
+    if (ARF_TABLE_DURS[i] < D_hr && D_hr < ARF_TABLE_DURS[i + 1]) { lo = ARF_TABLE_DURS[i]; hi = ARF_TABLE_DURS[i + 1]; break; }
+  }
+  const vLo = arfFromCoeff(A, reg[ARF_TABLE_DURS.indexOf(lo)]);
+  const vHi = arfFromCoeff(A, reg[ARF_TABLE_DURS.indexOf(hi)]);
+  return { value: vLo + (vHi - vLo) * (D_hr - lo) / (hi - lo), mode: 'interp', T: rp, region, lo, hi, vLo, vHi, D: D_hr };
+}
+
+function getARF(A, D_hr = 24, T = state.T || 50) { return arfInfo(A, D_hr, T).value; }
+
+function setAlpha(v) {
+  document.getElementById('basin-alpha').value = v;
+  computeStep5And6();
+  renderAll();
 }
 
 function getCN_used() {
@@ -1462,10 +1586,10 @@ function computeStep5And6() {
   const A = Math.max(0.1, parseFloat(document.getElementById('basin-area').value) || 42.5);
   const L = Math.max(0.1, parseFloat(document.getElementById('basin-L').value) || 11.4);
   const H = Math.max(1, parseFloat(document.getElementById('basin-H').value) || 285);
-  const alpha = Math.max(0.1, parseFloat(document.getElementById('basin-alpha').value) || 1.0);
+  const alpha = Math.max(0.1, parseFloat(document.getElementById('basin-alpha').value) || 1.45);
   const Qb = Math.max(0, parseFloat(document.getElementById('basin-qb').value) || 0);
 
-  const arf24 = getARF(A, 24);
+  const arf24 = getARF(A, 24, T);
   const CN = getCN_used();
   // Seokyeong Univ. (ME 2019) formulas
   const Tc = 0.214 * L * Math.pow(H, -0.144);
@@ -1474,7 +1598,7 @@ function computeStep5And6() {
   state.durationResults = [];
   let maxQp = -1, critDur = 6;
   for (const D of DURATIONS) {
-    const arf = getARF(A, D);
+    const arf = getARF(A, D, T);
     const ptRain = state.freq[D].quantiles[T];
     const areaRain = ptRain * arf;
     const res = computeClarkForDuration(D, areaRain, quartile, A, Tc, K, CN, Qb);
@@ -1496,10 +1620,31 @@ function computeStep5And6() {
   document.getElementById('stat-qp').textContent = `${maxQp.toFixed(1)} ㎥/s`;
 }
 
+function renderDataQcNote() {
+  const el = document.getElementById('data-qc-note');
+  if (!el) return;
+  const ex = state.excludedYears || [];
+  const qc = state.m60Qc || [];
+  const reg = state.regionalQc;
+  const parts = [];
+  if (state.freqMode === 'regional' && reg) {
+    parts.push(`<strong>자리표시 연도 자동 제외 (지역빈도 ${reg.stations}개 관측소)</strong> · 관측일수 ≤ 5일 또는 24h = 0인 연도 총 <strong>${reg.excludedTotal}건</strong> 제외` + (reg.excludedSample ? ` (예: ${reg.excludedSample})` : '') + ' · 연도별 목록은 각 관측소 JSON 원자료 기준');
+    parts.push(`<strong>60분 실측(m60) QC 보정</strong> · m60 &gt; 0이고 고정 1시간 연최대보다 작은 연도 총 <strong>${reg.qcTotal}건</strong>을 <code>max(m60, 고정 1h)</code>로 보정`);
+  } else {
+    if (ex.length) parts.push(`<strong>자리표시 연도 자동 제외</strong> · 관측일수 ≤ 5일 또는 24h = 0인 연도 <strong>${ex.length}개년</strong>을 빈도계열에서 제외: ${ex.map(e => `${e.year}년(${e.days}일, 24h ${e.h24}mm)`).join(', ')}`);
+    else if (state.freqMode === 'point') parts.push('자리표시 연도(관측일수 ≤ 5일 또는 24h = 0) 자동 제외: 해당 없음');
+    if (qc.length) parts.push(`<strong>60분 실측(m60) QC 보정</strong> · m60 &lt; 고정 1시간 연최대인 <strong>${qc.length}개년</strong>을 <code>max(m60, 고정 1h)</code>로 보정: ${qc.map(q => `${q.year}년(m60 ${q.m60} → ${Math.max(q.m60, q.fixed1h)}mm, 고정 1h ${q.fixed1h}mm)`).join(', ')}`);
+  }
+  if (!parts.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.classList.remove('hidden');
+  el.innerHTML = parts.join('<br>');
+}
+
 function renderAll() {
   // Step 2: Fixed AMS (+ 10m, 60m from KMA Daily if point mode)
   const showDailyExt = state.freqMode === 'point';
   document.getElementById('daily-ext-box').classList.toggle('hidden', !showDailyExt);
+  renderDataQcNote();
   let h2 = '<thead><tr><th>연도</th>' + (showDailyExt ? '<th>10m(일)</th><th>60m(일)</th>' : '') + DURATIONS.map(d => `<th>${d}h</th>`).join('') + '</tr></thead><tbody>';
   for (const y of state.years) {
     const ext = state.dailyExt[String(y)];
@@ -1582,12 +1727,18 @@ function renderAll() {
   const tCur = state.T || 50;
   const iEst = evalLogPoly(tCur, tMin);
   const pEst = iEst * (tMin / 60);
-  document.getElementById('logpoly-eval').textContent = `${tCur}년 빈도 · t=${tMin}분 (${(tMin / 60).toFixed(2)}시간) → I = ${iEst.toFixed(2)} mm/hr (확률강우량 ${pEst.toFixed(2)} mm)`;
+  document.getElementById('logpoly-eval').textContent = `${tCur}년 빈도 · t=${tMin}분 (${(tMin / 60).toFixed(2)}시간) → I = ${iEst.toFixed(2)} mm/hr (확률강우량 ${pEst.toFixed(2)} mm)` + (tMin < 60 ? ' ※ 1시간 미만 외삽값 — 지침 2.2.2(3)은 전대수 다항식 적용을 지양하고 General형을 권장' : '');
 
   // Step 5: ARF + Hyetograph
   const pDur = parseInt(document.getElementById('preview-dur').value, 10) || 6;
   const pRes = state.durationResults.find(r => r.D_hr === pDur) || state.durationResults[0];
-  document.getElementById('arf-summary').innerHTML = `<strong>면적확률강우량 요약 (${state.T}년 빈도 · A=${state.A}㎢)</strong><br>${pDur}시간 적용 ARF = <strong>${(pRes.arf || state.arf).toFixed(3)}</strong> (${state.A < 25.9 ? '25.9㎢ 미만 → 1.000' : (pDur > 48 ? '48시간 초과 → 1.000' : '권역·지속기간 연동 적용')}) · 지점강우량 ${pRes.ptRain.toFixed(1)}mm → 면적강우량 <strong>${pRes.totalRain_mm.toFixed(1)}mm</strong>`;
+  const arfInf = arfInfo(state.A, pDur, state.T);
+  let arfHow = '';
+  if (arfInf.mode === 'manual') arfHow = 'ARF 직접 지정값';
+  else if (arfInf.mode === 'small') arfHow = '25.9㎢ 미만 → 1.000';
+  else if (arfInf.mode === 'table') arfHow = `지침 &lt;표 2.2&gt; 회귀식 · ${arfInf.region} 권역 · ${arfInf.T}년 · ${arfInf.D}h (M=${arfInf.coeff[0]}, a=${arfInf.coeff[1]}, b=${arfInf.coeff[2]})`;
+  else arfHow = `지침 &lt;표 2.2&gt;에 없는 ${arfInf.D}h → 인접 ${arfInf.lo}h(${arfInf.vLo.toFixed(4)})·${arfInf.hi}h(${arfInf.vHi.toFixed(4)}) ARF 선형보간 (지침 2.3.1(7))`;
+  document.getElementById('arf-summary').innerHTML = `<strong>면적확률강우량 요약 (${state.T}년 빈도 · A=${state.A}㎢)</strong><br>${pDur}시간 적용 ARF = <strong>${pRes.arf.toFixed(4)}</strong> (${arfHow}) · 지점강우량 ${pRes.ptRain.toFixed(1)}mm → 면적강우량 <strong>${pRes.totalRain_mm.toFixed(1)}mm</strong><br><span style="color:var(--quiet);font-size:12px;">ARF(A) = 1 − M·exp[−(a·A<sup>b</sup>)<sup>−1</sup>] · 표에 없는 지속기간은 인접 지속기간 ARF의 선형보간 · 48시간 초과(49~71h)도 48h·72h 열 사이 보간 적용</span>`;
   drawHyetograph(pRes);
 
   let h5 = '<thead><tr><th>구간(10분)</th><th>총우량(mm)</th><th>유효우량(mm)</th><th>손실우량(mm)</th></tr></thead><tbody>';
@@ -1613,17 +1764,17 @@ function renderAll() {
   h6 += '</tbody>';
   document.getElementById('tbl-durations').innerHTML = h6;
 
-  // Rational formula note if A < 4 km2
+  // 유역면적 안내 — 2019 표준지침은 Clark 단위도법(4.1(1))과 250㎢ 이상 분할(4.3(2))만 규정(합리식·4㎢ 기준 없음)
   const rNote = document.getElementById('rational-note');
   if (state.A < 4) {
     const tcMin = Math.max(5, state.Tc * 60);
     const iVal = evalLogPoly(state.T, tcMin);
     const qRat = (1 / 3.6) * 0.75 * iVal * state.A;
-    rNote.innerHTML = `<strong>소규모 유역(A &lt; 4㎢) 합리식 병행 검토</strong> · 지침상 4㎢ 미만 소하천은 합리식(<code>Qd = 1/3.6·C·I·A</code>) 적용이 표준입니다. (전대수 다항식 <code>t=Tc=${tcMin.toFixed(1)}분</code> → <code>I=${iVal.toFixed(1)} mm/hr</code>, C=0.75 기준 <strong>${qRat.toFixed(1)} ㎥/s</strong>)`;
+    rNote.innerHTML = `<strong>소규모 유역(A &lt; 4㎢) — 합리식 병행 검토는 실무 참고</strong> · 2019 표준지침 본문에는 합리식·4㎢ 기준이 없으며 국가·지방하천에는 <strong>Clark 합성단위도법</strong>이 규정입니다(4.1(1)). 아래 합리식은 실무 관행·별도 기준을 확인하기 위한 참고 계산입니다. (합리식 <code>Q = 0.2778·C·I·A</code> · 전대수 다항식 <code>t=Tc=${tcMin.toFixed(1)}분</code> → <code>I=${iVal.toFixed(1)} mm/hr</code>, C=0.75 기준 <strong>${qRat.toFixed(1)} ㎥/s</strong>)`;
   } else if (state.A >= 250) {
-    rNote.innerHTML = `<strong>대규모 유역(A ≥ 250㎢) 분할·하도추적 권장</strong> · 유역면적 ${state.A}㎢는 250㎢ 이상이므로 지침상 단일유역 Clark법 대신 <strong>소유역 분할 및 하도추적(Muskingum 등)</strong> 적용이 표준입니다.`;
+    rNote.innerHTML = `<strong>대규모 유역(A ≥ 250㎢) 분할·하도추적</strong> · 유역면적 ${state.A}㎢는 250㎢ 이상이므로 지침 4.3(2)에 따라 단일유역 Clark법 대신 <strong>소유역 분할 및 하도 홍수추적 축차 합성(Muskingum 등)</strong>을 적용합니다.`;
   } else {
-    rNote.innerHTML = `<strong>표준지침 적합</strong> · 유역면적 ${state.A}㎢(4㎢ 이상 250㎢ 미만)이므로 단일유역 <strong>Clark 합성단위도법(서경대 공식)</strong> 적용 대상에 정확히 해당합니다.`;
+    rNote.innerHTML = `<strong>표준지침 적용</strong> · 유역면적 ${state.A}㎢는 250㎢ 미만이므로 지침 4.1(1)의 <strong>Clark 합성단위도법(서경대 공식)</strong> 적용 대상입니다. (지침에 4㎢ 기준은 없으며, 합리식은 지침 규정이 아닌 실무 참고입니다.)`;
   }
   renderRouting(critRes);
 }
@@ -1981,12 +2132,30 @@ document.getElementById('btn-regional-load').addEventListener('click', async () 
     document.getElementById('station-name').value = `${base.name} 외 ${valid.length - 1}개소 (지역빈도)`;
     applyCachedAMS(base.data, `${base.name} 외 ${valid.length - 1}개소`);
 
+    let regQcTotal = 0, regExclTotal = 0;
+    const regExclSample = [];
     const parsedSites = valid.map(v => {
       const yrs = Object.keys(v.data.fixedAMS).map(Number).sort((a, b) => a - b);
       const ams = {};
-      for (const D of DURATIONS) ams[D] = yrs.map(y => (v.data.fixedAMS[String(y)][String(D)] || 0) * getCF(D));
+      for (const D of DURATIONS) ams[D] = [];
+      let siteQc = 0;
+      for (const y of yrs) {
+        const src = v.data.fixedAMS[String(y)];
+        const rec = {};
+        for (const D of DURATIONS) rec[D] = src[String(D)] || 0;
+        const ext = (v.data.dailyExt || {})[String(y)];
+        // 점 모드와 동일한 전처리: m60 실측 우선 + m60 QC + CF(48h 초과 1.000) + CF 후 강우역전 재보정
+        const { row, m60Qc } = buildArbitraryAMS(rec, ext);
+        if (m60Qc) siteQc++;
+        for (const D of DURATIONS) ams[D].push(row[D]);
+      }
+      regQcTotal += siteQc;
+      const ex = v.data.excluded || [];
+      regExclTotal += ex.length;
+      for (const e of ex.slice(0, 2)) regExclSample.push(`${v.name} ${e.year}년`);
       return { stnId: v.stnId, name: v.name, years: yrs, ams };
     });
+    state.regionalQc = { stations: valid.length, excludedTotal: regExclTotal, qcTotal: regQcTotal, excludedSample: regExclSample.slice(0, 6).join(', ') };
     const growth = {}, baseL1 = {}, summary = {};
     for (const D of DURATIONS) {
       const sites = parsedSites.map(ps => ({ stnId: ps.stnId, name: ps.name, n: ps.years.length, ...calcLMoments(ps.ams[D]) }));
@@ -2109,6 +2278,16 @@ document.getElementById('file-input').addEventListener('change', (e) => {
 
 // Mark cached stations from window.initialData
 const cachedMap = (window.initialData && window.initialData.cachedStations) || {};
+async function loadStaticStations() {
+  try {
+    const r = await fetch('data/stations.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const d = await r.json();
+    window.initialData = d;
+    if (d.cachedStations) Object.assign(cachedMap, d.cachedStations);
+    refreshCachedLabels();
+  } catch (e) { /* file:// 등 fetch 불가 환경은 무시 */ }
+}
 function refreshCachedLabels() {
   const sel = document.getElementById('kma-station');
   for (const opt of sel.options) {
@@ -2132,6 +2311,9 @@ function applyCachedAMS(data, label) {
     for (const D of DURATIONS) state.fixedAMS[y][D] = src[String(D)] || 0;
   }
   state.dailyExt = data.dailyExt || {};
+  state.excludedYears = data.excluded || [];
+  state.daysByYear = data.daysByYear || {};
+  state.regionalQc = null;
   const extCnt = Object.keys(state.dailyExt).length;
   const extSt = document.getElementById('daily-ext-status');
   if (extSt) extSt.textContent = extCnt > 0 ? `DB에서 10분·60분 자료 ${extCnt}개년 함께 불러옴` : '저장된 10분·60분 자료 없음 (수집 중이거나 위 버튼으로 조회 가능)';
@@ -2140,7 +2322,9 @@ function applyCachedAMS(data, label) {
   renderAll();
   document.getElementById('parse-badge').textContent = `${yrs[0]}~${yrs[yrs.length-1]} (${yrs.length}개년)`;
   document.getElementById('parse-badge').className = 'tag ok';
-  document.getElementById('qc-report').innerHTML = `<strong>내부 DB 즉시 로드 완료</strong> · ${label} 총 <strong>${yrs.length}개년</strong> (강우일 ${state.daysCount}일) · 이상치·결측치 보정 완료`;
+  const exNote = state.excludedYears.length ? ` · 자리표시 연도 <strong>${state.excludedYears.length}개년</strong> 제외(${state.excludedYears.map(e => e.year).join(', ')})` : '';
+  const m60Note = state.m60Qc.length ? ` · 60분 실측 QC 보정 <strong>${state.m60Qc.length}개년</strong>` : '';
+  document.getElementById('qc-report').innerHTML = `<strong>내부 DB 즉시 로드 완료</strong> · ${label} 총 <strong>${yrs.length}개년</strong> (강우일 ${state.daysCount}일) · 이상치·결측치 보정 완료${exNote}${m60Note}`;
   document.getElementById('stat-years').textContent = `${yrs.length}년 / ${state.daysCount}일`;
 }
 
@@ -2188,6 +2372,8 @@ async function fetchCachedStation(stnId, startDt, endDt, season) {
   if (!res.ok) return { ok: false, error: '아직 저장되지 않은 관측소입니다.' };
   const raw = await res.json();
   const fixedAMS = {};
+  const daysByYear = {};
+  const excluded = [];
   let daysCount = 0;
   const yrs = [];
   for (const [ys, obj] of Object.entries(raw.years || {})) {
@@ -2196,17 +2382,25 @@ async function fetchCachedStation(stnId, startDt, endDt, season) {
     const rec = season === 'flood' ? obj.flood : obj.all;
     const dc = season === 'flood' ? obj.daysFlood : obj.daysAll;
     if (!rec) continue;
+    const days = dc || 0;
+    const h24 = rec['24'] || 0;
+    // 캐시 데이터 자리표시 연도(관측일수 ≤ 5 또는 24h ≤ 0)는 빈도계열에서 자동 제외 (원본 JSON 파일은 그대로 보존)
+    if (days <= 5 || h24 <= 0) {
+      excluded.push({ year: y, days, h24: Number(h24.toFixed(1)) });
+      continue;
+    }
     fixedAMS[ys] = rec;
-    daysCount += (dc || 0);
+    daysByYear[ys] = days;
+    daysCount += days;
     yrs.push(y);
   }
-  if (!yrs.length) return { ok: false, error: '지정한 기간에 해당하는 자료가 없습니다.' };
+  if (!yrs.length) return { ok: false, error: '지정한 기간에 해당하는 유효한 자료가 없습니다(자리표시 연도 제외 후).' };
   const dailyExt = {};
   for (const [ys, ev] of Object.entries(raw.dailyExt || {})) {
     const y = parseInt(ys, 10);
     if (y >= y1 && y <= y2) dailyExt[ys] = ev;
   }
-  return { ok: true, stnId, minYear: Math.min(...yrs), maxYear: Math.max(...yrs), daysCount, fixedAMS, dailyExt };
+  return { ok: true, stnId, minYear: Math.min(...yrs), maxYear: Math.max(...yrs), daysCount, daysByYear, excluded, fixedAMS, dailyExt };
 }
 loadStaticStations();
 

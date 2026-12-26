@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CN 자동 산정 · 유역·토지피복도·토양군 CN 산정 툴 (Windows) · River Studio</title>
-<meta name="description" content="유역 경계(DXF/SHP)와 환경부 토지피복도 중분류(L2_CODE), 수문학적 토양군(A~D)을 교차해 소유역별 면적가중 CN_II·CN_III를 자동 산정하는 Windows용 툴(cn_auto_calculator_win.zip)을 내려받고, 22개 표준 CN 기준표와 설치·사용법을 확인하세요.">
+<meta name="description" content="유역 경계(DXF/SHP)와 환경부 토지피복도 중분류(L2_CODE), 수문학적 토양군(A~D)을 교차해 소유역별 면적가중 CN_II·CN_III를 자동 산정하는 Windows용 툴(cn_auto_calculator_win.zip)을 내려받고, 23개 표준 CN 기준표와 설치·사용법을 확인하세요.">
 <link rel="canonical" href="https://orthostudio.github.io/cn-calc/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%2327594c'/%3E%3Cpath d='M7 24c4-5 8-5 13 0s9 5 13 0M7 17c4-5 8-5 13 0s9 5 13 0' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/content.css">
@@ -88,7 +88,7 @@
     <p class="hub-lead">유역 경계(DXF/SHP/GPKG)와 환경부 토지피복도 중분류(<code>L2_CODE</code>), 수문학적 토양군(<code>A~D</code>)을 교차해 소유역별 면적가중 <code>CN_II</code>·<code>CN_III</code>를 자동 산정하는 Windows용 실무 툴입니다. QGIS를 켜지 않고도 PC에서 더블클릭만으로 실행합니다.</p>
     <ul class="hub-points">
       <li>Windows 10/11 64비트 · Python 3.10~3.12</li>
-      <li>환경부 중분류 22개 코드 표준 CN 기준표 내장</li>
+      <li>표준지침 표 3.1 토지피복도 중분류 23개 코드 표준 CN 기준표 내장</li>
       <li>엑셀 살아 있는 수식 · QGIS 검수 파일 · 검수 리포트</li>
     </ul>
     <div class="hub-actions">
@@ -96,7 +96,7 @@
       <a class="hub-btn ghost" href="./cn_table.csv" download>cn_table.csv 기준표 다운로드</a>
       <a class="hub-btn ghost" href="#cn-table">CN 기준표 보기</a>
     </div>
-    <p class="cn-meta">용량 약 70KB (70,739 bytes) · ZIP 압축 파일 · 압축 안에 <code>실행하기.bat</code>, <code>cn_table.csv</code>, <code>sample_data</code>, 사용법 문서 포함. 압축을 풀면 모든 처리는 내 PC에서 실행되며 입력 자료를 외부로 전송하지 않습니다.</p>
+    <p class="cn-meta">용량 약 70KB (71,397 bytes) · ZIP 압축 파일 · 압축 안에 <code>실행하기.bat</code>, <code>cn_table.csv</code>, <code>sample_data</code>, 사용법 문서 포함. 압축을 풀면 모든 처리는 내 PC에서 실행되며 입력 자료를 외부로 전송하지 않습니다.</p>
   </section>
 
   <section class="hub-section" id="flow" aria-labelledby="flowTitle">
@@ -151,8 +151,8 @@
     <div class="section-head">
       <div>
         <span class="kicker">CN TABLE</span>
-        <h2 id="tableTitle">환경부 중분류(<code>L2_CODE</code> 22개) 표준 CN 기준표</h2>
-        <p class="section-desc">툴에 포함된 <code>cn_table.csv</code>의 값 그대로입니다. AMC-II 조건의 토양군 A/B/C/D별 <code>CN_II</code>이며, AMC-III는 <code>CN_III = (23 × CN_II) ÷ (10 + 0.13 × CN_II)</code>로 프로그램이 자동 계산합니다.</p>
+        <h2 id="tableTitle">표준지침 표 3.1 토지피복도 중분류(<code>L2_CODE</code> 23개) 표준 CN 기준표</h2>
+        <p class="section-desc">툴에 포함된 <code>cn_table.csv</code>의 값 그대로입니다. 기본 <code>L2_CODE</code> 매핑은 환경부 『홍수량 산정 표준지침(2019.7)』 <strong>&lt;표 3.1&gt;</strong>(610 채광지역 68/79/86/89, 620 기타나지 77/86/91/94, 420 골프장·430 기타초지 49/69/79/84) 기준이며, AMC-II 조건의 토양군 A/B/C/D별 <code>CN_II</code>입니다. AMC-III는 <code>CN_III = (23 × CN_II) ÷ (10 + 0.13 × CN_II)</code>로 프로그램이 자동 계산합니다.</p>
       </div>
     </div>
     <div class="cn-table-wrap">
@@ -185,11 +185,12 @@
           <tr><td class="code">320</td><td class="grp">산림지역</td><td>침엽수림</td><td class="num">55</td><td class="num">72</td><td class="num">82</td><td class="num">85</td><td class="note">표준지침(2019.7) 표3.1 및 한국형 수문량 분석 선진화 기술 개발(2017) 산림 기준</td></tr>
           <tr><td class="code">330</td><td class="grp">산림지역</td><td>혼효림</td><td class="num">55</td><td class="num">72</td><td class="num">82</td><td class="num">85</td><td class="note">표준지침(2019.7) 표3.1 및 한국형 수문량 분석 선진화 기술 개발(2017) 산림 기준</td></tr>
           <tr><td class="code">410</td><td class="grp">초지</td><td>자연초지</td><td class="num">30</td><td class="num">58</td><td class="num">71</td><td class="num">78</td><td class="note">표준지침(2019.7) 표3.1 자연초지(초지, 등고선 경작, 양호)</td></tr>
-          <tr><td class="code">420</td><td class="grp">초지</td><td>인공초지</td><td class="num">49</td><td class="num">69</td><td class="num">79</td><td class="num">84</td><td class="note">표준지침(2019.7) 표3.1 골프장·묘지·기타초지(자연목초지 또는 목장, 보통)</td></tr>
+          <tr><td class="code">420</td><td class="grp">초지</td><td>골프장</td><td class="num">49</td><td class="num">69</td><td class="num">79</td><td class="num">84</td><td class="note">표준지침(2019.7) 표3.1 골프장(수치토지이용도 골프장, 개활지·보통). 참고: 재해영향평가 지침(2010 개정 중분류)에서는 420을 인공초지(49/69/79/84)로 분류</td></tr>
+          <tr><td class="code">430</td><td class="grp">초지</td><td>기타초지</td><td class="num">49</td><td class="num">69</td><td class="num">79</td><td class="num">84</td><td class="note">표준지침(2019.7) 표3.1 기타초지(인공초지·공원묘지, 자연목초지 또는 목장, 보통). 참고: 2010 개정 토지피복도 중분류에는 430 대신 420(인공초지)으로 통합(값 동일)</td></tr>
           <tr><td class="code">510</td><td class="grp">습지</td><td>내륙습지</td><td class="num">100</td><td class="num">100</td><td class="num">100</td><td class="num">100</td><td class="note">표준지침(2019.7) 표3.1 내륙습지(별도기준, 수면)</td></tr>
           <tr><td class="code">520</td><td class="grp">습지</td><td>연안습지</td><td class="num">100</td><td class="num">100</td><td class="num">100</td><td class="num">100</td><td class="note">표준지침(2019.7) 표3.1 연안습지(갯벌·염전, 별도기준, 수면)</td></tr>
-          <tr><td class="code">610</td><td class="grp">나지</td><td>자연나지</td><td class="num">77</td><td class="num">86</td><td class="num">91</td><td class="num">94</td><td class="note">재해영향평가 협의 실무지침 기준(2010 개정 중분류 자연나지=해변·강기슭·암벽·바위). 표준지침 표3.1의 백사장·암벽및석산(구 620 기타나지) 77/86/91/94 적용</td></tr>
-          <tr><td class="code">620</td><td class="grp">나지</td><td>인공나지</td><td class="num">68</td><td class="num">79</td><td class="num">86</td><td class="num">89</td><td class="note">재해영향평가 협의 실무지침 기준(인공나지=채광지역·운동장·기타나지, 개발중인 지역). 표준지침 표3.1 채광지역(구 610) 68/79/86/89 적용</td></tr>
+          <tr><td class="code">610</td><td class="grp">나지</td><td>채광지역</td><td class="num">68</td><td class="num">79</td><td class="num">86</td><td class="num">89</td><td class="note">표준지침(2019.7) 표3.1 채광지역(채광지역·광천지, 개활지·불량). 참고: 재해영향평가 협의 실무지침(2010 개정 중분류)에서는 610을 자연나지 77/86/91/94로 분류</td></tr>
+          <tr><td class="code">620</td><td class="grp">나지</td><td>기타나지</td><td class="num">77</td><td class="num">86</td><td class="num">91</td><td class="num">94</td><td class="note">표준지침(2019.7) 표3.1 기타나지(암벽·석산, 나대지·인공녹지, 공업나지, 백사장, 개발중인 지역). 참고: 재해영향평가 협의 실무지침(2010 개정 중분류)에서는 620을 인공나지 68/79/86/89로 분류</td></tr>
           <tr><td class="code">710</td><td class="grp">수역</td><td>내륙수</td><td class="num">100</td><td class="num">100</td><td class="num">100</td><td class="num">100</td><td class="note">표준지침(2019.7) 표3.1 내륙수(하천·호소, 별도기준, 수면)</td></tr>
           <tr><td class="code">720</td><td class="grp">수역</td><td>해양수</td><td class="num">100</td><td class="num">100</td><td class="num">100</td><td class="num">100</td><td class="note">표준지침(2019.7) 표3.1 해양수(별도기준, 수면)</td></tr>
         </tbody>
@@ -197,9 +198,9 @@
     </div>
     <div class="cn-table-tools">
       <a href="./cn_table.csv" download>cn_table.csv 내려받기</a>
-      <span>출처: 환경부 『홍수량 산정 표준지침(2019.7)』 표 3.1 「국내 유출곡선지수 기준(AMC-II 조건)」 및 재해영향평가 협의 실무지침 비고 포함 (산림 310·320·330은 「한국형 수문량 분석 선진화 기술 개발(2017)」 기준 적용)</span>
+      <span>출처: 환경부 『홍수량 산정 표준지침(2019.7)』 표 3.1 「국내 유출곡선지수 기준(AMC-II 조건)」 기준. 재해영향평가 협의 실무지침(2010 개정 중분류: 610 자연나지, 620 인공나지, 420 인공초지)과의 코드 차이는 비고란 참고로만 표기 (산림 310·320·330은 「한국형 수문량 분석 선진화 기술 개발(2017)」 기준 적용)</span>
     </div>
-    <p class="doc-note">표의 <code>CN_II</code> 값은 <code>cn_table.csv</code>를 엑셀로 열어 <code>CN_II_A</code>~<code>CN_II_D</code> 열만 수정한 뒤 “CSV UTF-8(쉼표로 구분)”로 저장하면 바뀐 기준표가 그대로 적용됩니다. 기관 지침이 다르거나 610/620 분류가 다른 경우에도 이 파일만 편집하면 됩니다. 다만 22개 표준 코드는 모두 남겨 두세요.</p>
+    <p class="doc-note">표의 <code>CN_II</code> 값은 <code>cn_table.csv</code>를 엑셀로 열어 <code>CN_II_A</code>~<code>CN_II_D</code> 열만 수정한 뒤 “CSV UTF-8(쉼표로 구분)”로 저장하면 바뀐 기준표가 그대로 적용됩니다. 기관 지침이 달라 재해영향평가 지침 체계(610 자연나지·620 인공나지)를 써야 하는 경우에도 이 파일만 편집하면 됩니다. 다만 23개 표준 코드는 모두 남겨 두세요.</p>
   </section>
 
   <section class="hub-section" id="install" aria-labelledby="installTitle">
