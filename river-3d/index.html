@@ -204,8 +204,9 @@
   .rv-grid2 { grid-template-columns: 1fr; }
 }
 </style>
+<link rel="stylesheet" href="/assets/studio-dark.css?v=20261228a">
 </head>
-<body>
+<body class="rs-page">
 <header class="doc-header">
   <a class="doc-brand" href="/">River <span>Studio</span></a>
   <nav class="site-nav" aria-label="사이트 메뉴">
@@ -736,14 +737,16 @@
       colCount: 161,
       stepTarget: 10
     };
-    model = E.buildModel(project, opts);
-    if (!model.ok) {
-      renderMessages(model.errors || ['3D 모델을 만들 수 없습니다.'], []);
+    var built = E.buildModel(project, opts);
+    if (!built || !built.ok) {
+      var buildErrors = (built && built.errors && built.errors.length) ? built.errors : ['3D 모델을 만들 수 없습니다.'];
+      renderMessages(buildErrors, []);
       clearModel();
-      renderJudgeEmpty('3D 모델 생성 오류: ' + esc((model.errors || []).join(' ')));
+      renderJudgeEmpty('3D 모델 생성 오류: ' + esc(buildErrors.join(' ')));
       setExportEnabled(false);
       return;
     }
+    model = built;
     setExportEnabled(true);
     if (selIdx >= model.stations.length) selIdx = 0;
     updateAllFromModel(true);
@@ -1026,7 +1029,7 @@
       outC.width = srcC.width; outC.height = srcC.height;
       var g2 = outC.getContext('2d');
       var rg = g2.createRadialGradient(outC.width * 0.5, 0, 0, outC.width * 0.5, 0, Math.max(outC.width, outC.height) * 1.25);
-      rg.addColorStop(0, '#f4f8fa'); rg.addColorStop(0.46, '#d3e0e8'); rg.addColorStop(1, '#a8becd');
+      rg.addColorStop(0, '#12354a'); rg.addColorStop(0.52, '#0b1f30'); rg.addColorStop(1, '#050e17');
       g2.fillStyle = rg; g2.fillRect(0, 0, outC.width, outC.height);
       g2.drawImage(srcC, 0, 0);
       var url = outC.toDataURL('image/png');

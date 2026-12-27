@@ -369,8 +369,9 @@
   .site-footer a { color: var(--quiet); text-decoration: none; font-weight: 600; }
   .site-footer a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 </style>
+<link rel="stylesheet" href="/assets/studio-dark.css?v=20261228a">
 </head>
-<body>
+<body class="rs-page rs-flood">
 <div class="wrap">
   <nav class="site-bar" aria-label="사이트 메뉴">
     <a class="site-back" href="/">River Studio</a>
@@ -1828,9 +1829,9 @@ function renderRouting(critRes) {
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   }).join(' ');
   let out = `<line x1="${pad.l}" y1="${H-pad.b}" x2="${W-pad.r}" y2="${H-pad.b}" stroke="currentColor" stroke-opacity="0.2"/>`;
-  out += `<polyline fill="none" stroke="#9AA0A8" stroke-width="2" stroke-dasharray="4,3" points="${toPts(critRes.Q)}"/>`;
-  out += `<polyline fill="none" stroke="#D97706" stroke-width="2.5" points="${toPts(curQ)}"/>`;
-  out += `<text x="${pad.l+6}" y="${pad.t+10}" font-size="11" font-weight="600" fill="#D97706">회색 점선=상류 유입(${critRes.Qp.toFixed(1)}) / 주황=하류 추적(${qpOut.toFixed(1)} ㎥/s)</text>`;
+  out += `<polyline fill="none" stroke="#94A3B8" stroke-width="2" stroke-dasharray="4,3" points="${toPts(critRes.Q)}"/>`;
+  out += `<polyline fill="none" stroke="#FBBF24" stroke-width="2.5" points="${toPts(curQ)}"/>`;
+  out += `<text x="${pad.l+6}" y="${pad.t+10}" font-size="11" font-weight="600" fill="#FBBF24">회색 점선=상류 유입(${critRes.Qp.toFixed(1)}) / 주황=하류 추적(${qpOut.toFixed(1)} ㎥/s)</text>`;
   svg.innerHTML = out;
 }
 
@@ -1906,7 +1907,7 @@ function drawIDF() {
   const svg = document.getElementById('svg-idf');
   const W = 640, H = 240, pad = { l: 48, r: 20, t: 20, b: 32 };
   const periods = [10, 50, 100, 200];
-  const colors = ['#6B7078', '#2563EB', '#16A34A', '#DC2626'];
+  const colors = ['#94A3B8', '#38BDF8', '#34D399', '#FB7185'];
   let maxI = 0;
   for (const T of periods) for (const D of DURATIONS) maxI = Math.max(maxI, state.freq[D].quantiles[T] / D);
   maxI = Math.ceil(maxI / 10) * 10 || 100;
@@ -1944,8 +1945,8 @@ function drawHyetograph(res) {
     const x = pad.l + i * bw;
     const hP = (p / maxP) * (H - pad.t - pad.b);
     const hPe = (pe / maxP) * (H - pad.t - pad.b);
-    out += `<rect x="${x.toFixed(1)}" y="${(H-pad.b-hP).toFixed(1)}" width="${Math.max(1, bw-1).toFixed(1)}" height="${hP.toFixed(1)}" fill="#9AA0A8" opacity="0.5"/>`;
-    out += `<rect x="${x.toFixed(1)}" y="${(H-pad.b-hPe).toFixed(1)}" width="${Math.max(1, bw-1).toFixed(1)}" height="${hPe.toFixed(1)}" fill="#2563EB"/>`;
+    out += `<rect x="${x.toFixed(1)}" y="${(H-pad.b-hP).toFixed(1)}" width="${Math.max(1, bw-1).toFixed(1)}" height="${hP.toFixed(1)}" fill="#94A3B8" opacity="0.45"/>`;
+    out += `<rect x="${x.toFixed(1)}" y="${(H-pad.b-hPe).toFixed(1)}" width="${Math.max(1, bw-1).toFixed(1)}" height="${hPe.toFixed(1)}" fill="#38BDF8"/>`;
   });
   out += `<text x="${pad.l+6}" y="${pad.t+10}" font-size="11" fill="currentColor" opacity="0.7">${res.D_hr}시간 우량주상도 · 회색=총우량(${res.totalRain_mm.toFixed(1)}mm) / 파랑=유효우량(${res.totalPe_mm.toFixed(1)}mm)</text>`;
   svg.innerHTML = out;
@@ -1961,10 +1962,10 @@ function drawHydrograph(res) {
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   }).join(' ');
   const areaPts = `${pad.l},${H-pad.b} ${pts} ${W-pad.r},${H-pad.b}`;
-  let out = `<polygon points="${areaPts}" fill="#2563EB" opacity="0.15"/>`;
-  out += `<polyline fill="none" stroke="#2563EB" stroke-width="2.5" points="${pts}"/>`;
+  let out = `<polygon points="${areaPts}" fill="#38BDF8" opacity="0.16"/>`;
+  out += `<polyline fill="none" stroke="#38BDF8" stroke-width="2.5" points="${pts}"/>`;
   out += `<line x1="${pad.l}" y1="${H-pad.b}" x2="${W-pad.r}" y2="${H-pad.b}" stroke="currentColor" stroke-opacity="0.2"/>`;
-  out += `<text x="${pad.l+6}" y="${pad.t+10}" font-size="12" font-weight="700" fill="#2563EB">임계지속기간 ${res.D_hr}시간 수문곡선 · Qp = ${res.Qp.toFixed(2)} ㎥/s (Tp=${res.Tp_hr.toFixed(2)}hr)</text>`;
+  out += `<text x="${pad.l+6}" y="${pad.t+10}" font-size="12" font-weight="700" fill="#67E8F9">임계지속기간 ${res.D_hr}시간 수문곡선 · Qp = ${res.Qp.toFixed(2)} ㎥/s (Tp=${res.Tp_hr.toFixed(2)}hr)</text>`;
   svg.innerHTML = out;
 }
 
