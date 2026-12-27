@@ -1011,31 +1011,36 @@
   }
 
   /* ============================================================ profile */
+  // 분석 격자 표고의 쌍선형 보간 — 표고도·경사도·단면이 같은 격자 표면을 사용하도록 일치시킨다
+  function gridSample(x, y) {
+    const a = state.analysis;
+    const g = a.gridSize;
+    const fx = (x - a.bbox.minX) / g - 0.5;
+    const fy = (y - a.bbox.minY) / g - 0.5;
+    const i0 = clamp(Math.floor(fx), 0, a.nx - 1), j0 = clamp(Math.floor(fy), 0, a.ny - 1);
+    const i1 = Math.min(a.nx - 1, i0 + 1), j1 = Math.min(a.ny - 1, j0 + 1);
+    const tx = clamp(fx - i0, 0, 1), ty = clamp(fy - j0, 0, 1);
+    const z00 = a.z[j0 * a.nx + i0], z10 = a.z[j0 * a.nx + i1];
+    const z01 = a.z[j1 * a.nx + i0], z11 = a.z[j1 * a.nx + i1];
+    return (z00 * (1 - tx) + z10 * tx) * (1 - ty) + (z01 * (1 - tx) + z11 * tx) * ty;
+  }
+
   function computeProfile(A, B) {
-    const interp = state.interp;
     const L = Math.hypot(B.x - A.x, B.y - A.y);
     if (!(L > 0)) return null;
     const N = clamp(Math.ceil(L / 1.0), 60, 600);
     const ds = L / N;
     const zs = new Float64Array(N + 1);
-    let valid = 0, sum = 0;
     for (let i = 0; i <= N; i++) {
       const t = i / N;
-      const v = interp.query(A.x + (B.x - A.x) * t, A.y + (B.y - A.y) * t);
-      if (v === null || !Number.isFinite(v)) zs[i] = NaN;
-      else { zs[i] = v; valid++; sum += v; }
+      zs[i] = gridSample(A.x + (B.x - A.x) * t, A.y + (B.y - A.y) * t);
     }
-    if (!valid) return null;
-    const fill = sum / valid;
-    for (let i = 0; i <= N; i++) if (isNaN(zs[i])) zs[i] = fill;
-    // 최근접 등고선 조합이 바뀔 때 생기는 미세한 꺾임을 줄이기 위한 3점 평활(끝점 유지)
+    // 격자 셀 경계의 미세한 방향 전환을 줄이기 위한 3점 평활(끝점 유지)
     if (N >= 4) {
       const sm = new Float64Array(N + 1);
       sm[0] = zs[0]; sm[N] = zs[N];
       for (let i = 1; i < N; i++) sm[i] = 0.25 * zs[i - 1] + 0.5 * zs[i] + 0.25 * zs[i + 1];
-      for (let i = 1; i < N; i++) zs[i] = 0.25 * sm[i - 1] + 0.5 * sm[i] + 0.25 * sm[i + 1];
-      zs[0] = 0.75 * sm[0] + 0.25 * sm[1];
-      zs[N] = 0.75 * sm[N] + 0.25 * sm[N - 1];
+      for (let i = 0; i <= N; i++) zs[i] = sm[i];
     }
     let zMin = Infinity, zMax = -Infinity, sumAbs = 0, maxAbs = 0, maxIdx = 0;
     for (let i = 0; i <= N; i++) { if (zs[i] < zMin) zMin = zs[i]; if (zs[i] > zMax) zMax = zs[i]; }

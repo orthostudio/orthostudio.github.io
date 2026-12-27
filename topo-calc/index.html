@@ -380,7 +380,7 @@ body.tp-page .footer-links a:hover { color: #e2f0ff; }
       <h2 id="pfTitle">지형 단면도 (1:1 실제비례)</h2>
       <span class="tp-tag">수평·수직 동일 축척 · 세로 과장 없음</span>
     </div>
-    <p class="tp-sub">표고도 위에서 시점 A와 종점 B를 클릭(또는 드래그)하면 등고선 보간으로 실제비례 1:1 단면이 생성됩니다. 유로 평균경사(원시경사·등가경사)는 /flood-calc/ 도달시간 계산의 참고값으로 바로 복사할 수 있습니다.</p>
+    <p class="tp-sub">표고도 위에서 시점 A와 종점 B를 클릭(또는 드래그)하면 분석 격자 표고를 쌍선형 보간해 실제비례 1:1 단면이 생성됩니다(표고도·경사도와 같은 격자 표면). 유로 평균경사(원시경사·등가경사)는 /flood-calc/ 도달시간 계산의 참고값으로 바로 복사할 수 있습니다.</p>
 
     <div class="tp-prof-stats">
       <div class="tp-stat"><div class="k">단면 길이</div><div class="v" id="pfLength" style="font-size:17px">–</div><div class="s">A → B 수평거리</div></div>
@@ -487,6 +487,6 @@ body.tp-page .footer-links a:hover { color: #e2f0ff; }
   <p class="pr-note">※ 본 보고서는 입력한 등고선 DXF와 등고선 거리역가중(IDW) 국소평면 보간(최근접 12개 등고선), 3×3 격자 차분(Horn) 경사에 따른 검토용 계산값입니다. 평균경사도는 격자 면적가중 평균이며 경사 6구간은 참고용 구분입니다. 산지전용 허가기준 등 공식 기준의 적용과 인허가·설계 성과의 검증을 대신하지 않으므로, 기준 원문과 현장 측량 성과를 함께 확인하세요. 도엽번호로 추정한 원점·EPSG는 참고값이며 DXF 자체에는 좌표계 정보가 없습니다. 모든 계산과 파일 처리는 브라우저 안에서만 로컬로 수행되었습니다.</p>
 </div>
 
-<script src="/topo-calc/app.js?v=20261228b"></script>
+<script src="/topo-calc/app.js?v=20261228c"></script>
 </body>
 </html>
