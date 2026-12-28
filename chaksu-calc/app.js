@@ -332,11 +332,18 @@
   function uniquePeople() {
     var seen = {};
     var list = [];
+    var prio = { member: 0, fieldlead: 1, lead: 2 };
     (state.rows || []).forEach(function (r) {
       var nm = trim(r.name).replace(/\s+/g, ' ');
-      if (!nm || seen[nm]) return;
-      seen[nm] = true;
-      list.push({ name: nm, role: r.role || 'member', field: trim(r.field) });
+      var role = r.role || 'member';
+      if (!nm) return;
+      if (seen[nm]) {
+        // 같은 이름이 여러 행에 있으면 가장 높은 역할(사업책임 > 분책 > 분참)을 따른다.
+        if ((prio[role] || 0) > (prio[seen[nm].role] || 0)) seen[nm].role = role;
+        return;
+      }
+      seen[nm] = { name: nm, role: role, field: trim(r.field) };
+      list.push(seen[nm]);
     });
     return list;
   }
@@ -413,8 +420,9 @@
         personFieldHtml(p.name, 'licenseNo', '자격증 등록번호 (기술면허번호)', d.licenseNo, '예: 00000000000A', { req: required, badge: trim(d.certLicenseNo) ? '경력증명서 기준' : '' }) +
         personFieldHtml(p.name, 'period', '참여기간', d.period, '비우면 착수일 ~ 준공일 자동 적용', { full: true }) +
         personFieldHtml(p.name, 'note', '비고', d.note, '명단·보안각서 비고 열', { full: true });
-      if (p.role === 'lead') {
-        html += '</div><div class="ck-person-sub"><h4>사업책임기술인 이력서 정보</h4><div class="ck-person-grid">' +
+      if (p.role === 'lead' || p.role === 'fieldlead') {
+        var resumeHead = p.role === 'lead' ? '사업책임기술인 이력서 정보' : '분야책임기술인 이력서 정보';
+        html += '</div><div class="ck-person-sub"><h4>' + resumeHead + '</h4><div class="ck-person-grid">' +
           personFieldHtml(p.name, 'birth', '생년월일', d.birth, '예: 1970년 01월 01일') +
           personFieldHtml(p.name, 'licenseDate', '자격 취득일', d.licenseDate, '예: 1994. 11. 15') +
           personAreaHtml(p.name, 'education', '학력 (한 줄에 하나: 날짜 | 학교·학위)', d.education, '예: 1995. 02. 20 | ○○대학교(공학사)') +
@@ -841,6 +849,7 @@
     $('kpiSeonim').innerHTML = c.seonimCopies + '<small>부</small>';
     $('kpiResign').innerHTML = c.resignCopies + '<small>부</small>';
     $('kpiCert').innerHTML = c.certCopies + '<small>부</small>';
+    if ($('kpiCareer')) $('kpiCareer').innerHTML = c.careerCopies + '<small>부</small>';
 
     if (model.amount > 0) {
       $('amountKorPreview').textContent = model.amountKor + '  (￦' + model.amountComma + ')';

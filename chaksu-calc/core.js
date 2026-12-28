@@ -606,12 +606,15 @@
     var fieldCount = fieldGroups.length;
     var seonimCopies = 1 + fieldLeadCount;
     var certCopies = 1 + fieldLeadCount;
-    var careerCopies = 1; // 경력증명서 1부(사책)
+    // 이력서·경력증명서는 사책 1명 + 모든 분야책임기술인(분책) 전원분을 만든다.
+    var resumeCount = (lead ? 1 : 0) + fieldLeadCount;
+    var careerCopies = Math.max(1, resumeCount);
 
     var counts = {
       totalPeople: totalPeople,
       fieldCount: fieldCount,
       fieldLeadCount: fieldLeadCount,
+      resumeCount: resumeCount,
       seonimCopies: seonimCopies,
       certCopies: certCopies,
       careerCopies: careerCopies,
@@ -649,7 +652,7 @@
       });
     }
     if (lead) checkRequired(lead);
-    fieldGroups.forEach(function (g) { if (g.lead) checkRequired(g.lead); });
+    fieldGroups.forEach(function (g) { g.leads.forEach(function (pv) { checkRequired(pv); }); });
 
     var memberMissingRrn = 0;
     var allViews = (lead ? [lead] : []).concat([].concat.apply([], fieldGroups.map(function (g) { return g.views; })));
@@ -1356,16 +1359,21 @@
     });
 
     /* 6. 증명서 간지 */
+    var careerSuffix = (m.lead && m.counts.fieldLeadCount > 0) ? ' - 사책·분책' : (m.counts.fieldLeadCount > 0 ? ' - 분책' : ' - 사책');
     addPage('cert-cover', '증명서 간지', 'cert', [
       B(60), B(60), B(60),
       P('certLine', '재직증명서 ' + m.counts.certCopies + '부'),
-      P('certLine', '경력증명서 ' + m.counts.careerCopies + '부 - 사책'),
+      P('certLine', '경력증명서 ' + m.counts.careerCopies + '부' + careerSuffix),
       P('certLine', '자격증 사본 ' + m.counts.certCopies + '부')
     ]);
 
-    /* 7. 사업책임 이력서 */
-    if (m.lead) {
-      var lp = m.lead;
+    /* 7. 이력서 — 사업책임기술인(사책) + 모든 분야책임기술인(분책, 한 분야에 여럿이어도 전원) */
+    var resumeEntries = [];
+    if (m.lead) resumeEntries.push({ kind: 'lead', pv: m.lead, field: '' });
+    m.groups.forEach(function (g) {
+      g.leads.forEach(function (pv) { resumeEntries.push({ kind: 'fieldlead', pv: pv, field: g.name }); });
+    });
+    function resumeBlocks(lp) {
       var rsBlocks = [P('resumeTitle', '이     력     서')];
       rsBlocks.push(T([10556, 1468, 35596], [
         { h: 3000, cells: [C('성           명 ', { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(lp.name, { ch: 'resTd', a: 'l', p: 'tl160' })] },
@@ -1398,11 +1406,16 @@
       rsBlocks.push(T([7779, 1303, 28721], [
         { h: 1482, cells: [C(lp.licenseDate, { ch: 'resTd', p: 'tc160' }), C(':', { ch: 'resTd', p: 'tc160' }), C(licText, { ch: 'resTd', a: 'l', p: 'tl160' })] }
       ], { w: 37803, bf: 'none', inM: [510, 510, 141, 141], outM: [138, 138, 138, 138] }));
-      addPage('resume', '사업책임 이력서', 'resume', rsBlocks);
-    } else {
-      addPage('resume', '사업책임 이력서', 'resume', [
+      return rsBlocks;
+    }
+    resumeEntries.forEach(function (en, i) {
+      var title = en.kind === 'lead' ? '사업책임 이력서' : (en.field + '분야 책임기술인 이력서');
+      addPage('resume-' + i, title, 'resume', resumeBlocks(en.pv), { resumeTitle: title, resumeKind: en.kind });
+    });
+    if (!resumeEntries.length) {
+      addPage('resume-empty', '사업책임 이력서', 'resume', [
         P('resumeTitle', '이     력     서'), B(20),
-        P('body', '사업책임기술인을 지정하면 이력서가 자동으로 만들어지고, 생년월일·학력·경력을 입력할 수 있습니다.')
+        P('body', '사업책임기술인 또는 분야책임기술인(분책)을 지정하면 이력서가 자동으로 만들어지고, 생년월일·학력·경력을 입력할 수 있습니다.')
       ]);
     }
 
