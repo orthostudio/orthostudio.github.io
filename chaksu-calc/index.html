@@ -3,292 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>착수계 자동화 툴 · 착수계·선임계·보안각서·참여자명단·HWPX · River Studio</title>
-<meta name="description" content="참여자 명단(한글·엑셀 표 붙여넣기)과 직원 정보로 착수계 묶음(표지·목차·과업수행조직표·착수계·선임계·증명서 간지·이력서·보안각서·과업참여기술자 명단·예정공정표·설계내역서 간지)을 자동 작성하고 HWPX(.hwpx)와 A4 PDF로 내보내는 브라우저 실무 툴입니다. 나라장터 용역계약서 PDF 자동 불러오기 지원. 입력한 개인정보는 외부 서버로 전송되지 않고 회사 PC 브라우저에만 저장됩니다.">
-<link rel="canonical" href="https://orthostudio.github.io/chaksu-calc/">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230b1522'/%3E%3Cpath d='M5 29l9-11 6 6 5-7 10 12' fill='none' stroke='%2322d3ee' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/content.css">
-<link rel="stylesheet" href="/chaksu-calc/style.css?v=20261228b">
-<meta name="google-adsense-account" content="ca-pub-2181192700868068">
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2181192700868068" crossorigin="anonymous"></script>
-<link rel="stylesheet" href="/assets/studio-dark.css?v=20261228d">
+<title>River Studio — 새 주소로 이전했습니다</title>
+<meta name="robots" content="noindex,follow">
+<link rel="canonical" href="https://riverstudio-kr.github.io/chaksu-calc/">
+<meta http-equiv="refresh" content="0; url=https://riverstudio-kr.github.io/chaksu-calc/">
+<script>location.replace("https://riverstudio-kr.github.io" + location.pathname + location.search + location.hash);</script>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background-color:#0b1522;background-image:linear-gradient(rgba(110,170,220,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(110,170,220,.04) 1px,transparent 1px),linear-gradient(rgba(110,170,220,.075) 1px,transparent 1px),linear-gradient(90deg,rgba(110,170,220,.075) 1px,transparent 1px),radial-gradient(1200px 620px at 72% -10%,rgba(14,165,233,.17),transparent 62%);background-size:24px 24px,24px 24px,120px 120px,120px 120px,100% 100%;background-attachment:fixed;color:#e8f0fa;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans CJK KR","Liberation Sans",Pretendard,Arial,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px;line-height:1.65}
+.card{width:100%;max-width:620px;background:rgba(15,28,46,.86);border:1px solid rgba(125,180,230,.22);border-radius:16px;padding:34px 36px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.brand{font-size:21px;font-weight:750;letter-spacing:-.5px;color:#e8f0fa;margin-bottom:18px}
+.brand span{color:#22d3ee}
+.badge{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.4px;color:#22d3ee;border:1px solid rgba(34,211,238,.45);border-radius:999px;padding:2px 10px;margin-bottom:12px}
+h1{font-size:24px;line-height:1.35;margin:0 0 12px;font-weight:750;letter-spacing:-.5px}
+p{margin:0 0 12px;color:#c5d3e3;font-size:14.5px}
+.url{margin:18px 0 8px;font-size:13.5px;word-break:break-all}
+.url a{color:#22d3ee;text-decoration:none;border-bottom:1px solid rgba(34,211,238,.4);padding-bottom:1px}
+.url a:hover{border-bottom-color:#22d3ee}
+.hint{font-size:12.5px;color:#7b94ab;margin:0}
+</style>
 </head>
-<body class="rs-page ck-body">
-<header class="doc-header">
-  <a class="doc-brand" href="/">River <span>Studio</span></a>
-  <nav class="site-nav" aria-label="사이트 메뉴">
-    <a href="/">River Studio</a>
-    <a href="/ortho/">정사영상 배치</a>
-    <a href="/flood-calc/">홍수량 산정</a>
-    <a href="/topo-calc/">지형·단면 분석</a>
-    <a href="/cn-calc/">CN 자동 산정</a>
-    <a href="/section-calc/">횡단면 수리계산</a>
-    <a href="/river-3d/">3D 하천 뷰어</a>
-    <a href="/chaksu-calc/" aria-current="page">착수계 자동화</a>
-    <a href="/guides/">실무 가이드</a>
-  </nav>
-</header>
-
-<main class="ck-main">
-  <div class="ck-crumb"><a href="/">홈</a> / 착수계 자동화</div>
-
-  <section class="ck-hero" aria-labelledby="ckTitle">
-    <div class="hub-eyebrow">CHAKSU-GYE DOCUMENT AUTOMATION</div>
-    <h1 class="hub-title" id="ckTitle">착수계 <span>자동화</span></h1>
-    <p class="hub-lead">참여자 표(한글·엑셀)와 직원 정보만 넣으면 <strong>표지·목차·과업수행조직표·착수계·선임계·증명서 간지·이력서·보안각서·과업참여기술자 명단·예정공정표·설계내역서 간지</strong>를 자동으로 만들고, 한글에서 열고 수정할 수 있는 <strong>HWPX(.hwpx)</strong>와 A4 인쇄용 <strong>PDF</strong>로 내보냅니다.</p>
-    <ul class="hub-points">
-      <li>한글·엑셀 표 복사 붙여넣기 · 병합된 분야 자동 상속</li>
-      <li>나라장터 용역계약서 PDF 자동 불러오기</li>
-      <li>회사 PC 브라우저에만 저장 · 자동 검수 배지 · HWPX / PDF</li>
-    </ul>
-  </section>
-
-  <div class="ck-privacy" role="note" aria-label="개인정보 안내">
-    <span class="ck-privacy-icon" aria-hidden="true">🔒</span>
-    <div>
-      <strong>입력한 개인정보는 외부 서버로 전송되지 않고 회사 PC 브라우저에만 저장됩니다.</strong>
-      <p>문서 생성·HWPX 변환·계약서 PDF 읽기는 모두 이 브라우저 안에서만 처리됩니다. 입력 내용은 이 PC의 브라우저(localStorage)에 자동 저장되며, JSON 백업으로 다른 PC에 옮길 수 있습니다.</p>
-    </div>
-  </div>
-
-  <section class="ck-card ck-summary" aria-labelledby="sumTitle">
-    <div class="ck-card-head">
-      <div>
-        <span class="kicker">AUTO CHECK &amp; EXPORT</span>
-        <h2 id="sumTitle">자동 검수 배지 · 내보내기</h2>
-      </div>
-      <span id="checkState" class="ck-badge ok">검수 대기</span>
-    </div>
-
-    <div class="ck-kpis">
-      <div class="ck-kpi"><span>총 참여 인원</span><strong id="kpiPeople">0<small>명</small></strong><em>참여자 표 기준</em></div>
-      <div class="ck-kpi"><span>분야 수</span><strong id="kpiFields">0<small>개</small></strong><em>사업책임 제외</em></div>
-      <div class="ck-kpi"><span>선임계 부수</span><strong id="kpiSeonim">1<small>부</small></strong><em>1 + 분책 수</em></div>
-      <div class="ck-kpi"><span>재직증명서</span><strong id="kpiResign">1<small>부</small></strong><em>사책 + 분책</em></div>
-      <div class="ck-kpi"><span>자격증 사본</span><strong id="kpiCert">1<small>부</small></strong><em>사책 + 분책</em></div>
-      <div class="ck-kpi"><span>경력증명서</span><strong id="kpiCareer">1<small>부</small></strong><em>사책 + 분책</em></div>
-    </div>
-
-    <p class="ck-amount-line"><span>계약금액 한글 변환</span><strong id="amountKorPreview">금액을 입력하면 한글로 자동 변환됩니다.</strong></p>
-
-    <ul id="warningList" class="ck-warnings" aria-live="polite"></ul>
-
-    <div class="ck-actions">
-      <button type="button" class="ck-btn primary" id="btnHwpx">⬇ HWPX 다운로드</button>
-      <button type="button" class="ck-btn" id="btnPdf">🖨 PDF 저장 / 인쇄</button>
-      <button type="button" class="ck-btn" id="btnJsonOut">JSON 백업 내보내기</button>
-      <button type="button" class="ck-btn" id="btnJsonIn">JSON 불러오기</button>
-      <input type="file" id="jsonFile" accept="application/json,.json" hidden>
-      <button type="button" class="ck-btn" id="btnSampleTop">샘플 불러오기</button>
-      <button type="button" class="ck-btn ghost" id="btnReset">초기화</button>
-    </div>
-    <p id="exportStatus" class="ck-status" aria-live="polite"></p>
-    <p id="saveStatus" class="ck-save-status">브라우저에 자동 저장됩니다.</p>
-  </section>
-
-  <div class="ck-grid">
-    <div class="ck-col">
-
-      <section class="ck-card" aria-labelledby="step1Title">
-        <div class="ck-card-head">
-          <div>
-            <span class="kicker">STEP 1</span>
-            <h2 id="step1Title">계약·회사 기본 정보</h2>
-          </div>
-        </div>
-
-        <div class="ck-pdf-box" id="pdfDrop">
-          <div class="ck-pdf-head"><span aria-hidden="true">📄</span><strong>나라장터 용역계약서 PDF 자동 불러오기</strong></div>
-          <p>계약서 PDF를 끌어다 놓거나 파일을 선택하면 <b>발주처·상호·주소·대표자·계약건명·계약금액·계약일자·착수일자·완수일자</b>를 자동으로 채웁니다. <b>PDF는 브라우저 안에서만 읽으며 서버로 보내지 않습니다.</b></p>
-          <div class="ck-pdf-actions">
-            <button type="button" class="ck-btn" id="pdfPickBtn">PDF 선택</button>
-            <input type="file" id="pdfFile" accept="application/pdf,.pdf" hidden>
-            <span class="ck-hint">또는 이 영역에 PDF 드래그앤드롭</span>
-          </div>
-          <div id="pdfStatus" class="ck-pdf-status" hidden></div>
-        </div>
-
-        <div class="ck-form">
-          <div class="ck-field ck-full">
-            <label for="projectName">용역명</label>
-            <input type="text" id="projectName" data-project="projectName" placeholder="예: ○○하천 기본계획 및 타당성 조사 용역" autocomplete="off">
-          </div>
-          <div class="ck-field">
-            <label for="client">발주처 <small>(뒤에 ‘귀하’가 자동으로 붙습니다)</small></label>
-            <input type="text" id="client" data-project="client" placeholder="예: ○○시장" autocomplete="off">
-          </div>
-          <div class="ck-field">
-            <label for="contractAmount">계약금액 (원)</label>
-            <input type="text" id="contractAmount" data-project="contractAmount" inputmode="numeric" placeholder="예: 123456789" autocomplete="off">
-          </div>
-          <div class="ck-field">
-            <label for="contractDate">계약년월일</label>
-            <input type="date" id="contractDate" data-project="contractDate">
-          </div>
-          <div class="ck-field">
-            <label for="startDate">착수년월일</label>
-            <input type="date" id="startDate" data-project="startDate">
-          </div>
-          <div class="ck-field">
-            <label for="endDate">준공(예정)년월일</label>
-            <input type="date" id="endDate" data-project="endDate">
-          </div>
-          <div class="ck-field">
-            <label for="submitDate">제출일 <small>(착수계·선임계·보안각서 일자)</small></label>
-            <input type="date" id="submitDate" data-project="submitDate">
-          </div>
-          <div class="ck-field">
-            <label for="companyName">회사명</label>
-            <input type="text" id="companyName" data-project="companyName" placeholder="예: (주)예시엔지니어링" autocomplete="off">
-          </div>
-          <div class="ck-field">
-            <label for="ceoName">대표이사</label>
-            <input type="text" id="ceoName" data-project="ceoName" placeholder="예: 홍길동" autocomplete="off">
-          </div>
-          <div class="ck-field ck-full">
-            <label for="companyAddress">회사 주소</label>
-            <input type="text" id="companyAddress" data-project="companyAddress" placeholder="예: ○○특별시 ○○구 ○○로 00, ○○빌딩 0층" autocomplete="off">
-          </div>
-        </div>
-      </section>
-
-      <section class="ck-card" aria-labelledby="step2Title">
-        <div class="ck-card-head">
-          <div>
-            <span class="kicker">STEP 2</span>
-            <h2 id="step2Title">참여자 명단</h2>
-          </div>
-        </div>
-
-        <label class="ck-label" for="pasteArea">한글·엑셀 표 붙여넣기 (책임분야 / 성명 / 비고)</label>
-        <textarea id="pasteArea" class="ck-paste-area" rows="3" placeholder="한글(HWP)이나 엑셀에서 표를 복사한 뒤 여기서 Ctrl+V 하세요.&#10;예) 책임분야 | 성명 | 비고 → 사업책임기술인 | 홍길동 | / 수자원개발 | 김영희 | 분책 / (빈 칸) | 이철수 | 분참 …"></textarea>
-        <div class="ck-paste-foot">
-          <button type="button" class="ck-mini-btn" id="btnParseText">붙여넣은 텍스트 변환</button>
-          <span id="parseStatus" class="ck-parse-status" aria-live="polite"></span>
-        </div>
-        <div class="ck-sample-xlsx">
-          <span class="ck-sample-xlsx-label">입력자료 예시</span>
-          <button type="button" class="ck-btn" id="btnRosterXlsx">📥 참여자명단 샘플 xlsx 다운로드</button>
-          <span class="ck-hint">100% 가상 예시 · 엑셀에서 열어 고친 뒤 표를 복사해 위 칸에 붙여넣으세요. (열: 책임분야 · 성명 · 비고)</span>
-        </div>
-        <p class="ck-hint">병합된 <b>책임분야</b> 칸이 비어 있는 행은 직전 행의 분야명을 자동 상속합니다. <b>비고</b>의 ‘분책’, ‘분참’, ‘직무분야로 평가(분책)’, ‘사업책임기술인’ 등은 역할(사업책임 / 분책 / 분참)로 자동 매핑됩니다.</p>
-
-        <div class="ck-toolbar">
-          <button type="button" class="ck-btn" id="btnSample">샘플 불러오기</button>
-          <button type="button" class="ck-btn" id="btnAddRow">+ 행 추가</button>
-          <button type="button" class="ck-btn" id="btnDelRow">행 삭제</button>
-          <button type="button" class="ck-btn ghost" id="btnClearRows">전체 비우기</button>
-        </div>
-
-        <div class="ck-table-wrap">
-          <table class="ck-rows-table" aria-label="참여자 명단">
-            <thead>
-              <tr><th>#</th><th>책임분야</th><th>성명</th><th>역할</th><th></th></tr>
-            </thead>
-            <tbody id="rowsBody"></tbody>
-          </table>
-        </div>
-        <p class="ck-hint" id="rowsEmptyHint">참여자 표를 붙여넣거나 <b>+ 행 추가</b>로 직접 입력하세요.</p>
-      </section>
-
-      <section class="ck-card" aria-labelledby="step3Title">
-        <div class="ck-card-head">
-          <div>
-            <span class="kicker">STEP 3</span>
-            <h2 id="step3Title">직원 상세정보</h2>
-          </div>
-          <span class="ck-mini-count" id="peopleCount"></span>
-        </div>
-        <div class="ck-detail-paste" aria-labelledby="detailPasteLabel">
-          <label class="ck-label" id="detailPasteLabel" for="detailPasteArea">직원 상세정보 표 붙여넣기 (한글·엑셀)</label>
-          <textarea id="detailPasteArea" class="ck-paste-area" rows="3" placeholder="한글(HWP)이나 엑셀에서 직원 상세정보 표를 복사한 뒤 여기서 Ctrl+V 하세요.&#10;예) 성명 | 직위 | 주민등록번호 | 참여기간 | 건설기술인 등급 | 자격증 | 등록번호&#10;헤더가 없으면 7열(성명·직위·주민등록번호·참여기간·건설기술인 등급·자격증·등록번호) 또는 4열(성명·직위·주민등록번호·참여기간) 순서로 인식합니다. (현 주소·비고 등은 헤더가 있을 때 자동 인식)"></textarea>
-          <div class="ck-paste-foot">
-            <button type="button" class="ck-btn primary" id="btnApplyDetails">상세정보 일괄 반영</button>
-            <button type="button" class="ck-btn" id="btnDetailXlsx">📥 직원 상세정보 샘플 xlsx 다운로드</button>
-            <button type="button" class="ck-mini-btn" id="btnDetailTemplate">컬럼 예시 보기 / 템플릿 복사</button>
-            <button type="button" class="ck-btn" id="btnAddUnmatched" hidden></button>
-            <span id="detailParseStatus" class="ck-parse-status" aria-live="polite"></span>
-          </div>
-          <div id="detailTemplateBox" class="ck-detail-template" hidden>
-            <p class="ck-hint"><b>표준 열 순서(헤더가 없을 때)</b>: 성명 · 직위 · 주민등록번호 · 참여기간 · 건설기술인 등급 · 자격증 · 등록번호 (7열). 4열 표는 성명 · 직위 · 주민등록번호 · 참여기간으로 인식하며, 4·7열 외의 넓은 표는 예전 순서(성명 · 직위 · 기술등급 · 주민등록번호 · 현 주소 · 자격증 · 등록번호 · 참여기간 · 비고 …)로 인식합니다.</p>
-            <p class="ck-hint"><b>헤더가 있으면</b> 열 이름을 자동으로 알아봅니다 — 예: <code>성명/이름</code>, <code>직위/직급</code>, <code>주민등록번호/주민번호</code>, <code>참여기간</code>, <code>건설기술인 등급/기술등급/등급</code>, <code>현 주소/주소</code>, <code>자격증/기술면허/면허종별</code>, <code>등록번호/자격번호/면허번호</code>, <code>자격증 및 등록번호</code>, <code>비고</code>, <code>생년월일</code>, <code>책임분야/분야</code></p>
-            <p class="ck-hint"><b>자격증 및 등록번호</b> 한 칸에 <code>토목기사 00000000000A</code>처럼 함께 적혀 있으면 종목과 번호(줄바꿈으로 나뉜 경우 포함)를 자동으로 분리합니다. 이름은 공백을 빼고 2단계 참여자 명단과 맞춰 봅니다.</p>
-            <pre id="detailTemplateText" class="ck-template-pre" tabindex="0"></pre>
-          </div>
-        </div>
-        <div class="ck-cert-box" id="certDrop">
-          <div class="ck-pdf-head"><span aria-hidden="true">📄</span><strong>건설기술인 경력증명서 PDF 자동 채우기</strong></div>
-          <p>한국건설기술인협회 <b>건설기술인 경력증명서</b>(별지 제18호) PDF를 선택하거나 끌어다 놓으면 <b>성명·생년월일·주소·등급(직무/전문분야)·국가기술자격·학력·근무처(경력)</b>을 읽어 해당 참여자의 이력서 칸을 자동으로 채웁니다. <b>여러 PDF를 한 번에 선택하거나 한꺼번에 끌어다 놓아도 각각의 성명에 맞춰 한꺼번에 반영합니다.</b> <b>자격증 종목·등록번호는 경력증명서 값을 기준으로 하며, 상세정보 표에 다른 값이 들어 있어도 경력증명서 값을 유지합니다.</b> <b>PDF는 브라우저 안에서만 처리하며 서버로 보내지 않습니다.</b></p>
-          <div class="ck-pdf-actions">
-            <button type="button" class="ck-btn" id="certPickBtn">경력증명서 PDF 선택</button>
-            <input type="file" id="certPdfFile" accept="application/pdf,.pdf" multiple hidden>
-            <span class="ck-hint">여러 PDF 동시 선택·드래그앤드롭 가능 · 참여자 명단의 성명과 증명서의 성명(한글)이 같아야 반영됩니다.</span>
-          </div>
-          <div id="certStatus" class="ck-pdf-status" hidden></div>
-        </div>
-        <p class="ck-hint">참여자 표의 이름별로 입력칸이 만들어집니다. 입력한 내용은 다음 과업 때도 이 브라우저에 남아 있습니다. (<b>*</b>는 사업책임·분책 필수 항목)</p>
-        <div id="peopleList" class="ck-people"></div>
-      </section>
-
-      <section class="ck-card" aria-labelledby="step4Title">
-        <div class="ck-card-head">
-          <div>
-            <span class="kicker">STEP 4</span>
-            <h2 id="step4Title">예정공정표 공종</h2>
-          </div>
-        </div>
-        <label class="ck-label" for="ganttInput">공종 (한 줄에 하나)</label>
-        <textarea id="ganttInput" class="ck-paste-area" rows="6"></textarea>
-        <p class="ck-hint">개월 열(1개월~N개월)은 착수일~준공일 기간에서 자동 계산됩니다. 기본 틀의 공종을 과업에 맞게 고쳐 쓰세요.</p>
-      </section>
-
-    </div>
-
-    <div class="ck-col ck-col-preview">
-      <section class="ck-card ck-preview-card" aria-labelledby="previewTitle">
-        <div class="ck-card-head">
-          <div>
-            <span class="kicker">PREVIEW</span>
-            <h2 id="previewTitle">문서 미리보기</h2>
-          </div>
-          <span class="ck-mini-count" id="previewCount"></span>
-        </div>
-        <div id="previewTabs" class="ck-tabs" role="tablist" aria-label="미리보기 구역"></div>
-        <p class="ck-hint ck-print-hint">PDF 저장/인쇄는 현재 탭과 관계없이 <b>전체 페이지</b>를 A4로 인쇄합니다.</p>
-        <div id="previewPages" class="ck-preview-pages"></div>
-      </section>
-    </div>
-  </div>
+<body>
+<main class="card">
+<div class="brand">River <span>Studio</span></div>
+<div class="badge">SITE MOVED</div>
+<h1>새 주소로 이전했습니다</h1>
+<p>River Studio가 <strong>riverstudio-kr.github.io</strong>로 옮겨졌습니다. 잠시 후 자동으로 이동합니다.</p>
+<p class="url">→ <a id="go" href="https://riverstudio-kr.github.io/chaksu-calc/">https://riverstudio-kr.github.io/chaksu-calc/</a></p>
+<p class="hint">자동으로 이동하지 않으면 위 링크를 누르세요.</p>
 </main>
-
-<footer class="doc-footer hub-footer">
-  <strong>River Studio</strong>
-  <p>수자원·토목 설계 실무자를 위한 브라우저 기반 실무 툴킷</p>
-  <nav class="site-nav" aria-label="사이트 메뉴">
-    <a href="/">River Studio</a>
-    <a href="/ortho/">정사영상 배치</a>
-    <a href="/flood-calc/">홍수량 산정</a>
-    <a href="/topo-calc/">지형·단면 분석</a>
-    <a href="/cn-calc/">CN 자동 산정</a>
-    <a href="/section-calc/">횡단면 수리계산</a>
-    <a href="/river-3d/">3D 하천 뷰어</a>
-    <a href="/chaksu-calc/">착수계 자동화</a>
-    <a href="/guides/">실무 가이드</a>
-  </nav>
-  <nav class="footer-links" aria-label="사이트 안내">
-    <a href="/about.html">서비스 소개</a>
-    <a href="/help.html">문제 해결</a>
-    <a href="/contact.html">문의</a>
-    <a href="/privacy.html">개인정보처리방침</a>
-    <a href="/terms.html">이용 안내 및 한계</a>
-  </nav>
-  <p>본 사이트는 정부·나라장터·한글(Hancom)의 공식 서비스가 아닌 비공식 독립 도구입니다. 문의: <a href="mailto:penncom3@naver.com">penncom3@naver.com</a></p>
-</footer>
-
-<script src="/chaksu-calc/core.js?v=20261228b"></script>
-<script src="/chaksu-calc/vendor/pdf.min.js"></script>
-<script src="/chaksu-calc/hwpx.js?v=20261228b"></script>
-<script src="/chaksu-calc/xlsx.js?v=20261228b"></script>
-<script src="/chaksu-calc/app.js?v=20261228b"></script>
 </body>
 </html>
