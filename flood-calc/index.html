@@ -336,21 +336,6 @@
     margin-top: 4px;
   }
 
-  .site-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 16px;
-    padding: 2px 2px 0;
-    font-size: 13px;
-    line-height: 1.6;
-  }
-  .site-bar a { color: var(--quiet); text-decoration: none; font-weight: 600; }
-  .site-bar a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-  .site-bar .site-back { color: var(--text); }
-  .site-bar .site-links { display: flex; flex-wrap: wrap; gap: 6px 14px; }
-  .site-bar a[aria-current="page"],
   .site-footer a[aria-current="page"] { color: var(--text); text-decoration: underline; text-decoration-color: var(--blue); text-underline-offset: 4px; }
   .site-footer {
     max-width: 1080px;
@@ -369,22 +354,24 @@
   .site-footer a { color: var(--quiet); text-decoration: none; font-weight: 600; }
   .site-footer a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 </style>
-<link rel="stylesheet" href="/assets/studio-dark.css?v=20261228a">
+<link rel="stylesheet" href="/assets/studio-dark.css?v=20261228d">
 </head>
 <body class="rs-page rs-flood">
-<div class="wrap">
-  <nav class="site-bar" aria-label="사이트 메뉴">
-    <a class="site-back" href="/">River Studio</a>
-    <div class="site-links">
-      <a href="/ortho/">정사영상 배치</a>
-      <a href="/flood-calc/" aria-current="page">홍수량 산정</a>
-      <a href="/topo-calc/">지형·단면 분석</a>
-      <a href="/cn-calc/">CN 자동 산정</a>
-      <a href="/section-calc/">횡단면 수리계산</a>
-      <a href="/river-3d/">3D 하천 뷰어</a>
-      <a href="/chaksu-calc/">착수계 자동화</a><a href="/guides/">실무 가이드</a>
-    </div>
+<header class="doc-header">
+  <a class="doc-brand" href="/">River <span>Studio</span></a>
+  <nav class="site-nav" aria-label="사이트 메뉴">
+    <a href="/">River Studio</a>
+    <a href="/ortho/">정사영상 배치</a>
+    <a href="/flood-calc/" aria-current="page">홍수량 산정</a>
+    <a href="/topo-calc/">지형·단면 분석</a>
+    <a href="/cn-calc/">CN 자동 산정</a>
+    <a href="/section-calc/">횡단면 수리계산</a>
+    <a href="/river-3d/">3D 하천 뷰어</a>
+    <a href="/chaksu-calc/">착수계 자동화</a>
+    <a href="/guides/">실무 가이드</a>
   </nav>
+</header>
+<div class="wrap">
   <div class="hero">
     <div class="hero-title">홍수량 산정 표준지침 자동화 툴</div>
     <div class="hero-sub">환경부 『홍수량 산정 표준지침(2019.7)』 기반 · 시강우 원자료부터 고정→임의시간 환산, Gumbel 빈도해석, Huff·NRCS CN·서경대 Clark 단위도까지 단계별로 검증합니다.</div>

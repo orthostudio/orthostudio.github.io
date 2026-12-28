@@ -95,28 +95,94 @@ body.rs-page ::selection { background: rgba(34, 211, 238, .3); color: #f4fbff; }
 body.rs-page :focus-visible { outline: 2px solid var(--rs-cyan); outline-offset: 2px; }
 
 /* --------------------------------------------------------------------------
-   2. 공통 헤더 · 푸터 (허브 · /topo-calc/ 와 동일)
+   2. 공통 상단 헤더 (전 페이지 단일 규칙) · 푸터
+   - 이 파일은 모든 HTML 페이지(허브 index.html, topo-calc 포함)의 마지막
+     스타일시트다. .doc-header 규칙은 이 한 곳에만 두며, 허브·도구·가이드·안내
+     페이지가 모두 같은 <header class="doc-header"> 마크업과 같은 규칙을 쓴다.
+   - 활성 탭(aria-current)은 굵기·너비를 바꾸지 않는다. 탭을 옮겨 다녀도
+     옆 탭의 x 좌표가 1px도 밀리지 않도록 색 + 2px 밑줄 + 미세 text-shadow 로 표시.
    -------------------------------------------------------------------------- */
-body.rs-page .doc-header {
+/* 스크롤바 자리(거터)까지 항상 같은 폭·같은 어두운 바탕색을 쓴다 (ortho 의 :root 라이트 배경도 여기서 덮음) */
+html, :root { scrollbar-gutter: stable; background-color: #0b1522; }
+.doc-header {
+  box-sizing: border-box;
   position: sticky;
   top: 0;
-  z-index: 50;
-  padding: 13px max(20px, calc((100% - 1280px) / 2));
-  background: rgba(11, 21, 34, .88);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--rs-line);
+  z-index: 100;
+  width: 100%;
+  height: 54px;
+  margin: 0;
+  padding: 0 max(20px, calc((100% - 1280px) / 2));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
+  background: rgba(11, 21, 34, .88);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(125, 180, 230, .16);
+  color: #9db3c8;
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Liberation Sans", Pretendard, Arial, sans-serif;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
 }
-body.rs-page .doc-brand { color: #f1f7ff; font-size: 21px; font-weight: 750; letter-spacing: -1px; }
-body.rs-page .doc-brand span { color: #7dd3fc; font-weight: 400; }
-body.rs-page .site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
-body.rs-page .site-nav a { color: #9db3c8; font-size: 12.5px; text-decoration: none; }
-body.rs-page .site-nav a:hover { color: #e8f0fa; }
-body.rs-page .site-nav a[aria-current="page"] { color: #e8f0fa; font-weight: 700; border-bottom: 2px solid var(--rs-cyan); padding-bottom: 1px; }
+.doc-header .doc-brand {
+  display: inline-block;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  color: #f1f7ff;
+  font-family: inherit;
+  font-size: 21px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -1px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.doc-header .doc-brand span { color: #7dd3fc; font-weight: 400; }
+.doc-header .site-nav {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0 16px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.doc-header .site-nav a {
+  display: inline-block;
+  margin: 0;
+  padding: 3px 0;
+  border-bottom: 2px solid transparent;
+  color: #9db3c8;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-decoration: none;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.doc-header .site-nav a:hover { color: #e8f0fa; }
+.doc-header .site-nav a[aria-current="page"] {
+  color: #f3f8ff;
+  border-bottom-color: #22d3ee;
+  text-shadow: 0 0 0.6px currentColor;
+}
+@media (max-width: 1024px) {
+  .doc-header { height: auto; min-height: 54px; flex-wrap: wrap; gap: 6px 16px; padding-top: 10px; padding-bottom: 10px; }
+  .doc-header .site-nav { flex-wrap: wrap; justify-content: flex-start; gap: 4px 14px; }
+}
+@media (max-width: 740px) {
+  .doc-header { display: block; padding: 14px 16px 12px; }
+  .doc-header .site-nav { margin-top: 8px; justify-content: flex-start; }
+}
+
 body.rs-page .doc-footer {
   background: rgba(8, 16, 28, .92);
   border-top: 1px solid var(--rs-line);
@@ -128,9 +194,10 @@ body.rs-page .doc-footer {
 }
 body.rs-page .doc-footer strong { color: #dbe9f6; font-size: 13px; }
 body.rs-page .doc-footer p { margin: 8px 0; }
-body.rs-page .doc-footer .site-nav { margin: 16px 0 0; }
+body.rs-page .doc-footer .site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 16px 0 0; }
 body.rs-page .doc-footer .site-nav a,
-body.rs-page .footer-links a { color: #8fa6bb; text-decoration: none; }
+body.rs-page .footer-links a { color: #8fa6bb; font-size: 12.5px; text-decoration: none; }
+body.rs-page .doc-footer .site-nav a[aria-current="page"] { color: #e8f0fa; font-weight: 700; border-bottom: 2px solid var(--rs-cyan); padding-bottom: 1px; }
 body.rs-page .doc-footer .site-nav a:hover,
 body.rs-page .doc-footer a:hover,
 body.rs-page .footer-links a:hover { color: #e2f0ff; text-decoration: underline; text-underline-offset: 3px; }
@@ -303,11 +370,6 @@ body.rs-flood {
   padding-bottom: calc(32px + env(safe-area-inset-bottom));
 }
 body.rs-flood .wrap { max-width: 1100px; padding: 18px 18px 0; gap: 14px; }
-body.rs-flood .site-bar { padding: 4px 2px 2px; font-size: 12.5px; }
-body.rs-flood .site-bar a { color: #9db3c8; font-weight: 600; }
-body.rs-flood .site-bar a:hover { color: #e8f0fa; }
-body.rs-flood .site-bar .site-back { color: #f1f7ff; font-weight: 700; font-size: 15px; }
-body.rs-flood .site-bar a[aria-current="page"],
 body.rs-flood .site-footer a[aria-current="page"] { color: #e8f0fa; text-decoration: none; border-bottom: 2px solid var(--rs-cyan); padding-bottom: 1px; }
 body.rs-flood .site-footer { max-width: 1100px; color: #8fa6bb; padding: 14px 20px 0; margin-top: 18px; border-top: 1px solid var(--rs-line); }
 body.rs-flood .site-footer strong { color: #dbe9f6; }
@@ -453,6 +515,7 @@ body.rs-ortho {
   min-height: 100vh;
 }
 body.rs-ortho .rail {
+  top: var(--rs-header-h, 54px);
   background: #081421;
   border-right: 1px solid var(--rs-line);
   gap: 14px;
@@ -638,17 +701,6 @@ body.rs-ortho .guide-limit b { color: #c6d7e8; }
 body.rs-ortho .guide-limit p { color: #9db3c8; }
 body.rs-ortho .guide-links { color: #67e8f9; }
 
-body.rs-ortho .shell > .site-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  padding: 10px 32px;
-  background: rgba(11, 21, 34, .86);
-  border-bottom: 1px solid var(--rs-line);
-}
-body.rs-ortho .shell > .site-nav a { font-size: 12.5px; color: #9db3c8; }
-body.rs-ortho .shell > .site-nav a:hover { color: #e8f0fa; }
-body.rs-ortho .shell > .site-nav a[aria-current="page"] { color: #e8f0fa; font-weight: 700; border-bottom: 2px solid var(--rs-cyan); padding-bottom: 1px; }
 body.rs-ortho .catalog-box { border: 1px solid var(--rs-line); background: rgba(14, 165, 233, .07); border-radius: 8px; color: #9db3c8; }
 body.rs-ortho .catalog-box strong { color: #c6d7e8; font-size: 10px; }
 body.rs-ortho .catalog-box p { color: #8fa9c0; font-size: 9px; }
@@ -821,8 +873,6 @@ body.rs-page .ck-row-del { color: var(--rs-dim); }
    8. 반응형 — 헤더/본문 여백
    -------------------------------------------------------------------------- */
 @media (max-width: 740px) {
-  body.rs-page .doc-header { padding: 14px 16px; display: block; }
-  body.rs-page .doc-header .site-nav { margin-top: 10px; gap: 6px 14px; }
   body.rs-doc .doc-main { padding: 0 16px; margin-top: 24px; }
   body.rs-doc article { padding: 24px 18px; border-radius: 14px; }
   body.rs-page .doc-footer { padding: 26px 18px; }
@@ -833,7 +883,6 @@ body.rs-page .ck-row-del { color: var(--rs-dim); }
   body.rs-flood .hero-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   body.rs-flood .hero-stat { padding: 9px 9px; }
   body.rs-flood .hero-stat-val { font-size: 15px; }
-  body.rs-ortho .shell > .site-nav { padding: 10px 14px; gap: 6px 12px; }
   body.rs-ortho .site-information { padding: 18px 14px; }
 }
 
@@ -846,8 +895,11 @@ body.rs-page .ck-row-del { color: var(--rs-dim); }
     background-image: none !important;
     color: #111111 !important;
   }
-  body.rs-page .doc-header, body.rs-page .doc-footer { background: #ffffff !important; color: #111111 !important; border-color: #cccccc !important; }
-  body.rs-page .doc-header a, body.rs-page .doc-footer a { color: #111111 !important; }
+  .doc-header { position: static !important; background: #ffffff !important; color: #111111 !important; border-color: #cccccc !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  body.rs-page .doc-footer { background: #ffffff !important; color: #111111 !important; border-color: #cccccc !important; }
+  .doc-header a, body.rs-page .doc-footer a { color: #111111 !important; }
+  .doc-header .doc-brand span { color: #111111 !important; }
+  .doc-header .site-nav a[aria-current="page"] { text-shadow: none !important; border-bottom-color: #111111 !important; }
 
   /* 가이드·안내 문서 인쇄: content.css 라이트 팔레트로 되돌림 */
   body.rs-doc {

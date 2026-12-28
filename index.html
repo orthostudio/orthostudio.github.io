@@ -41,19 +41,7 @@ body.hub-page {
 }
 body.hub-page a { color: #7dd3fc; }
 body.hub-page a:hover { color: #e2f0ff; }
-body.hub-page .doc-header {
-  position: sticky; top: 0; z-index: 50;
-  padding: 13px max(20px, calc((100% - 1300px) / 2));
-  background: rgba(11, 21, 34, .86);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--h-line);
-}
-body.hub-page .doc-brand { color: #f1f7ff; font-size: 21px; }
-body.hub-page .doc-brand span { color: #7dd3fc; font-weight: 400; }
-body.hub-page .site-nav { gap: 6px 16px; }
-body.hub-page .site-nav a { color: #9db3c8; font-size: 12.5px; }
-body.hub-page .site-nav a:hover { color: #e8f0fa; }
-body.hub-page .site-nav a[aria-current="page"] { color: #e8f0fa; font-weight: 700; border-bottom: 2px solid var(--h-cyan); padding-bottom: 1px; }
+/* 상단 헤더(.doc-header)는 /assets/studio-dark.css 의 단일 규칙이 담당한다. */
 body.hub-page .doc-footer {
   background: rgba(8, 16, 28, .92);
   border-top: 1px solid var(--h-line);
@@ -61,7 +49,8 @@ body.hub-page .doc-footer {
   padding: 30px max(20px, calc((100% - 1300px) / 2));
 }
 body.hub-page .doc-footer strong { color: #dbe9f6; }
-body.hub-page .doc-footer .site-nav { margin: 16px 0 0; }
+body.hub-page .doc-footer .site-nav { gap: 6px 16px; margin: 16px 0 0; }
+body.hub-page .doc-footer .site-nav a { font-size: 12.5px; }
 body.hub-page .doc-footer .site-nav a, body.hub-page .footer-links a { color: #8fa6bb; }
 body.hub-page .doc-footer .site-nav a:hover, body.hub-page .footer-links a:hover { color: #e2f0ff; }
 
@@ -187,8 +176,6 @@ body.hub-page .doc-footer .site-nav a:hover, body.hub-page .footer-links a:hover
   .hero-contours { width: 220px; opacity: .4; }
 }
 @media (max-width: 740px) {
-  body.hub-page .doc-header { padding: 14px 16px; display: block; }
-  body.hub-page .doc-header .site-nav { margin-top: 10px; }
   .hub-shell { padding: 14px 14px 48px; }
   .hub-title { font-size: 40px; letter-spacing: -1.4px; }
   .hub-lead { font-size: 14.5px; }
@@ -200,6 +187,7 @@ body.hub-page .doc-footer .site-nav a:hover, body.hub-page .footer-links a:hover
   .start-panel { padding: 16px 14px 14px; }
 }
 </style>
+<link rel="stylesheet" href="/assets/studio-dark.css?v=20261228d">
 </head>
 <body class="hub-page">
 <header class="doc-header">
@@ -273,7 +261,7 @@ body.hub-page .doc-footer .site-nav a:hover, body.hub-page .footer-links a:hover
       <div class="sc-badges"><span>97개소 기상청 DB</span><span>1~7단계 표준지침</span><span>1904~2026 기간</span></div>
       <a class="shot" href="/flood-calc/">
         <div class="shot-bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">orthostudio.github.io/flood-calc/</span><span class="go">열기 ↗</span></div>
-        <div class="shot-img"><img src="/assets/previews/flood-calc.webp" alt="홍수량 산정 표준지침 자동화 툴 실행 화면" width="1280" height="800" loading="lazy"></div>
+        <div class="shot-img"><img src="/assets/previews/flood-calc.webp?v=20261228d" alt="홍수량 산정 표준지침 자동화 툴 실행 화면" width="1280" height="800" loading="lazy"></div>
         <div class="shot-cap">실제 실행 화면 — 97개소 기상청 시강우 DB와 2019 표준지침 1~7단계 요약</div>
       </a>
     </section>
@@ -286,7 +274,7 @@ body.hub-page .doc-footer .site-nav a:hover, body.hub-page .footer-links a:hover
       <div class="sc-badges"><span>10m 격자 경사도</span><span>1:1 지형단면</span><span>PDF 보고서</span></div>
       <a class="shot" href="/topo-calc/">
         <div class="shot-bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">orthostudio.github.io/topo-calc/</span><span class="go">열기 ↗</span></div>
-        <div class="shot-img"><img src="/assets/previews/topo-calc.webp" alt="지형·경사·표고·단면 분석 툴 실행 화면 — 표고도와 경사도" width="1280" height="800" loading="lazy"></div>
+        <div class="shot-img"><img src="/assets/previews/topo-calc.webp?v=20261228d" alt="지형·경사·표고·단면 분석 툴 실행 화면 — 표고도와 경사도" width="1280" height="800" loading="lazy"></div>
         <div class="shot-cap">실제 실행 화면 — 10m 격자 표고도·경사도와 6구간 경사 면적표</div>
       </a>
     </section>
@@ -299,7 +287,7 @@ body.hub-page .doc-footer .site-nav a:hover, body.hub-page .footer-links a:hover
       <div class="sc-badges"><span>도엽번호 판별</span><span>EPSG:5186</span><span>DXF·LISP</span></div>
       <a class="shot" href="/ortho/">
         <div class="shot-bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">orthostudio.github.io/ortho/</span><span class="go">열기 ↗</span></div>
-        <div class="shot-img"><img src="/assets/previews/ortho.webp" alt="Ortho Studio 정사영상 CAD 배치 실행 화면" width="1280" height="800" loading="lazy"></div>
+        <div class="shot-img"><img src="/assets/previews/ortho.webp?v=20261228d" alt="Ortho Studio 정사영상 CAD 배치 실행 화면" width="1280" height="800" loading="lazy"></div>
         <div class="shot-cap">실제 실행 화면 — 샘플 정사영상 좌표 검토와 CAD 배치 미리보기</div>
       </a>
     </section>
@@ -312,7 +300,7 @@ body.hub-page .doc-footer .site-nav a:hover, body.hub-page .footer-links a:hover
       <div class="sc-badges"><span>L2_CODE 23종</span><span>3중 교차</span><span>Excel 수식</span></div>
       <a class="shot" href="/cn-calc/">
         <div class="shot-bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">orthostudio.github.io/cn-calc/</span><span class="go">열기 ↗</span></div>
-        <div class="shot-img"><img src="/assets/previews/cn-calc.webp" alt="CN 자동 산정 툴 다운로드 페이지 화면" width="1280" height="800" loading="lazy"></div>
+        <div class="shot-img"><img src="/assets/previews/cn-calc.webp?v=20261228d" alt="CN 자동 산정 툴 다운로드 페이지 화면" width="1280" height="800" loading="lazy"></div>
         <div class="shot-cap">다운로드 페이지 — cn_auto_calculator_win.zip · 표준지침 표 3.1 CN 기준표</div>
       </a>
     </section>
@@ -325,7 +313,7 @@ body.hub-page .doc-footer .site-nav a:hover, body.hub-page .footer-links a:hover
       <div class="sc-badges"><span>Manning·합성조도</span><span>KDS 여유고</span><span>SVG·DXF</span></div>
       <a class="shot" href="/section-calc/">
         <div class="shot-bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">orthostudio.github.io/section-calc/</span><span class="go">열기 ↗</span></div>
-        <div class="shot-img"><img src="/assets/previews/section-calc.webp" alt="횡단면 수리계산기 실행 화면 — 수리 검토 결과와 제방 여유고 판정" width="1280" height="800" loading="lazy"></div>
+        <div class="shot-img"><img src="/assets/previews/section-calc.webp?v=20261228d" alt="횡단면 수리계산기 실행 화면 — 수리 검토 결과와 제방 여유고 판정" width="1280" height="800" loading="lazy"></div>
         <div class="shot-cap">실제 실행 화면 — 복단면 자연하천 수리검토 결과와 좌·우안 여유고 판정</div>
       </a>
     </section>
@@ -338,7 +326,7 @@ body.hub-page .doc-footer .site-nav a:hover, body.hub-page .footer-links a:hover
       <div class="sc-badges"><span>Three.js 3D</span><span>수위 시뮬레이션</span><span>DXF·OBJ</span></div>
       <a class="shot" href="/river-3d/">
         <div class="shot-bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">orthostudio.github.io/river-3d/</span><span class="go">열기 ↗</span></div>
-        <div class="shot-img"><img src="/assets/previews/river-3d.webp" alt="3D 하천·홍수위 뷰어 실행 화면 — 만곡 자연하천 3D 하도와 수위" width="1280" height="800" loading="lazy"></div>
+        <div class="shot-img"><img src="/assets/previews/river-3d.webp?v=20261228d" alt="3D 하천·홍수위 뷰어 실행 화면 — 만곡 자연하천 3D 하도와 수위" width="1280" height="800" loading="lazy"></div>
         <div class="shot-cap">실제 실행 화면 — 만곡 자연하천 6측점 3D 하도와 홍수위 시뮬레이션</div>
       </a>
     </section>
@@ -351,7 +339,7 @@ body.hub-page .doc-footer .site-nav a:hover, body.hub-page .footer-links a:hover
       <div class="sc-badges"><span>32쪽 HWPX·PDF</span><span>PDF 자동인식</span><span>로컬 처리</span></div>
       <a class="shot" href="/chaksu-calc/">
         <div class="shot-bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">orthostudio.github.io/chaksu-calc/</span><span class="go">열기 ↗</span></div>
-        <div class="shot-img"><img src="/assets/previews/chaksu-calc.webp" alt="착수계 자동화 툴 실행 화면" width="1280" height="800" loading="lazy"></div>
+        <div class="shot-img"><img src="/assets/previews/chaksu-calc.webp?v=20261228d" alt="착수계 자동화 툴 실행 화면" width="1280" height="800" loading="lazy"></div>
         <div class="shot-cap">실행 화면 — 표지·목차·과업수행조직표·착수계·선임계·보안각서 자동 검수·내보내기</div>
       </a>
       <p class="showcase-more">새 도구는 요청에 따라 이 허브의 쇼케이스와 상단 탭으로 계속 추가됩니다.</p>

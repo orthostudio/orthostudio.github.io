@@ -76,13 +76,11 @@ body { margin: 0; color: var(--ink); background: var(--bg); font-family: Arial, 
 a { color: var(--link); text-underline-offset: 4px; }
 a:hover { color: var(--link-hover); }
 a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
-.doc-header { padding: 22px max(24px, calc((100% - 1160px) / 2)); background: var(--surface); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.doc-brand { font-weight: 750; font-size: 24px; letter-spacing: -1px; text-decoration: none; color: var(--ink); white-space: nowrap; }
-.doc-brand span { font-weight: 400; color: var(--faint); }
-.site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
-.site-nav a { text-decoration: none; font-size: 13px; color: var(--nav-ink); }
-.site-nav a:hover { color: var(--link-hover); }
-.site-nav a[aria-current="page"] { color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--accent); padding-bottom: 1px; }
+/* 상단 헤더(.doc-header / .doc-brand)는 assets/studio-dark.css 의 단일 규칙이 모든 페이지를 담당한다(아래 740px 규칙 포함). */
+.doc-footer .site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.doc-footer .site-nav a { text-decoration: none; font-size: 13px; color: var(--nav-ink); }
+.doc-footer .site-nav a:hover { color: var(--link-hover); }
+.doc-footer .site-nav a[aria-current="page"] { color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--accent); padding-bottom: 1px; }
 .doc-main { max-width: 1040px; margin: 40px auto 60px; padding: 0 32px; }
 .doc-crumb { font-size: 12px; color: var(--faint); margin-bottom: 36px; }
 .doc-eyebrow { letter-spacing: .15em; font-size: 11px; color: var(--eyebrow); }
@@ -187,8 +185,6 @@ th { background: var(--table-head); }
   .guide-grid.hub-guides { grid-template-columns: 1fr; }
 }
 @media (max-width: 740px) {
-  .doc-header { padding: 18px 20px; display: block; }
-  .doc-header .site-nav { margin-top: 12px; gap: 10px 16px; }
   .doc-main { margin-top: 26px; padding: 0 18px; }
   h1 { font-size: 28px; }
   .doc-lead { font-size: 16px; }

@@ -42,19 +42,7 @@ body.tp-page {
 }
 body.tp-page a { color: #7dd3fc; }
 body.tp-page a:hover { color: #e2f0ff; }
-body.tp-page .doc-header {
-  position: sticky; top: 0; z-index: 40;
-  padding: 13px max(20px, calc((100% - 1280px) / 2));
-  background: rgba(11, 21, 34, .88);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--tp-line);
-}
-body.tp-page .doc-brand { color: #f1f7ff; font-size: 21px; }
-body.tp-page .doc-brand span { color: #7dd3fc; font-weight: 400; }
-body.tp-page .site-nav { gap: 6px 16px; }
-body.tp-page .site-nav a { color: #9db3c8; font-size: 12.5px; }
-body.tp-page .site-nav a:hover { color: #e8f0fa; }
-body.tp-page .site-nav a[aria-current="page"] { color: #e8f0fa; font-weight: 700; border-bottom: 2px solid var(--tp-cyan); padding-bottom: 1px; }
+/* 상단 헤더(.doc-header)는 /assets/studio-dark.css 의 단일 규칙이 담당한다. */
 body.tp-page .doc-footer {
   background: rgba(8, 16, 28, .92);
   border-top: 1px solid var(--tp-line);
@@ -195,8 +183,6 @@ body.tp-page .footer-links a:hover { color: #e2f0ff; }
   .tp-slope-box { grid-template-columns: 1fr; }
 }
 @media (max-width: 740px) {
-  body.tp-page .doc-header { padding: 14px 16px; display: block; }
-  body.tp-page .doc-header .site-nav { margin-top: 10px; }
   .tp-main { padding: 14px 14px 24px; }
   .tp-hero h1 { font-size: 29px; letter-spacing: -1px; }
   .tp-lead { font-size: 13.5px; }
@@ -241,6 +227,7 @@ body.tp-page .footer-links a:hover { color: #e2f0ff; }
   .pr-page-break { break-before: page; }
 }
 </style>
+<link rel="stylesheet" href="/assets/studio-dark.css?v=20261228d">
 </head>
 <body class="tp-page">
 <header class="doc-header">
